@@ -140,17 +140,8 @@ public class MainActivity extends Activity {
         sv.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // ---- top bar: ‹ 快捷手势
+        // ---- top bar: centered 快捷手势 (no back arrow: this is the launcher activity)
         FrameLayout top = new FrameLayout(this);
-        TextView back = new TextView(this);
-        back.setText("‹");
-        back.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
-        back.setTextColor(Ui.textPrimary(dark));
-        back.setPadding(dp(6), 0, dp(6), 0);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.START | Gravity.CENTER_VERTICAL);
-        top.addView(back, blp);
         TextView pageTitle = new TextView(this);
         pageTitle.setText(R.string.page_title);
         pageTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
@@ -223,13 +214,14 @@ public class MainActivity extends Activity {
         statusService = Ui.sub(this, "");
         statusCard.addView(statusRoot, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 6));
-        statusCard.addView(statusA11y, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 2));
         statusCard.addView(statusShizuku, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 2));
+        statusCard.addView(statusA11y, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 2));
         statusCard.addView(statusService, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 2));
         TextView keepLink = Ui.makeAction(this, getString(R.string.keepalive_link));
+        keepLink.setPadding(dp(14), dp(8), dp(14), dp(8));
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         klp.topMargin = dp(8);
@@ -343,16 +335,16 @@ public class MainActivity extends Activity {
         pillCard.addView(Ui.title(this, getString(R.string.section_perms)));
         LinearLayout pillRow = new LinearLayout(this);
         pillRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnAccessibility = Ui.makeAction(this, getString(R.string.btn_accessibility));
         btnShizuku = Ui.makeAction(this, getString(R.string.btn_shizuku));
+        btnAccessibility = Ui.makeAction(this, getString(R.string.btn_accessibility));
         LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         p1.rightMargin = dp(6);
-        pillRow.addView(btnAccessibility, p1);
+        pillRow.addView(btnShizuku, p1);
         LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         p2.leftMargin = dp(6);
-        pillRow.addView(btnShizuku, p2);
+        pillRow.addView(btnAccessibility, p2);
         pillCard.addView(pillRow, lpMt(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 8));
         pillCard.addView(Ui.hint(this, getString(R.string.how_desc)), lpMt(
@@ -655,8 +647,8 @@ public class MainActivity extends Activity {
         boolean running = PowerTapService.isHelperRunning();
         if (!enabled) setLine(statusService, R.string.label_service, R.string.status_service_off, false);
         else if (running) setLine(statusService, R.string.label_service, R.string.status_service_running, true);
-        else if (a11y) setLine(statusService, R.string.label_service, R.string.status_service_accessibility, true);
         else if (szOk) setLine(statusService, R.string.label_service, R.string.status_service_shizuku, true);
+        else if (a11y) setLine(statusService, R.string.label_service, R.string.status_service_accessibility, true);
         else if (Boolean.FALSE.equals(g)) setLine(statusService, R.string.label_service, R.string.status_service_need_root, false);
         else setLine(statusService, R.string.label_service, R.string.status_service_waiting, false);
 
