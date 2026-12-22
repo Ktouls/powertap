@@ -20,6 +20,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/prctl.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -76,10 +77,13 @@ int main(int argc, char **argv) {
     struct pdev devs[MAX_DEVS];
     int ndev = 0;
 
+    /* Exit if the parent (su / the app side of the pipe) goes away, and never
+     * keep grabbing the power key as an orphan: stdin EOF / SIGPIPE also stop us. */
+    prctl(PR_SET_PDEATHSIG, SIGTERM);
+    if (getppid() == 1) return 1;
     signal(SIGTERM, on_sig);
     signal(SIGINT, on_sig);
     signal(SIGHUP, on_sig);
-    signal(SIGPIPE, SIG_IGN);
     setvbuf(stdout, NULL, _IOLBF, 0);
 
     DIR *dir = opendir("/dev/input");
@@ -123,22 +127,34 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    struct pollfd pfds[MAX_DEVS];
+    struct pollfd pfds[MAX_DEVS + 1];
+    /* index 0 watches stdin: when the app side of the pipe dies we get EOF/POLLHUP. */
+    pfds[0].fd = STDIN_FILENO;
+    pfds[0].events = POLLIN;
+    pfds[0].revents = 0;
     for (int i = 0; i < ndev; i++) {
-        pfds[i].fd = devs[i].fd;
-        pfds[i].events = POLLIN;
-        pfds[i].revents = 0;
+        pfds[i + 1].fd = devs[i].fd;
+        pfds[i + 1].events = POLLIN;
+        pfds[i + 1].revents = 0;
     }
 
     while (!g_stop) {
-        int r = poll(pfds, ndev, 1000);
+        int r = poll(pfds, ndev + 1, 1000);
         if (r < 0) {
             if (errno == EINTR) continue;
             break;
         }
         if (r == 0) continue;
+        if (pfds[0].revents & (POLLHUP | POLLERR | POLLNVAL)) break;
+        if (pfds[0].revents & POLLIN) {
+            char tmp[64];
+            ssize_t n = read(STDIN_FILENO, tmp, sizeof(tmp));
+            if (n <= 0) break;
+        }
         for (int i = 0; i < ndev; i++) {
-            if (!(pfds[i].revents & POLLIN)) continue;
+            struct pollfd *pf = &pfds[i + 1];
+            if (pf->revents & (POLLHUP | POLLERR | POLLNVAL)) { g_stop = 1; break; }
+            if (!(pf->revents & POLLIN)) continue;
             struct input_event evs[64];
             ssize_t got;
             while ((got = read(devs[i].fd, evs, sizeof(evs))) > 0) {
