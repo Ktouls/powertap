@@ -48,6 +48,11 @@ public class PowerKeyAccessibilityService extends AccessibilityService {
         }
         sConnected = true;
         Log.i(TAG, "a11y connected");
+        // The system restarts a bound accessibility service process; make sure our service comes back too.
+        try {
+            if (Prefs.getEnabled(this)) PowerTapService.start(this);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override

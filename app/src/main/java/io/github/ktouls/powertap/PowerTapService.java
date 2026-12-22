@@ -122,6 +122,7 @@ public class PowerTapService extends Service {
             wantRunning = false;
             KeepAliveScheduler.cancel(this);
             RootWatchdog.stop(this);
+            ShizukuWatchdog.stop(this);
             stopHelper();
             if (backTap != null) backTap.stop();
             stopForeground(true);
@@ -566,6 +567,7 @@ public class PowerTapService extends Service {
             ShizukuShell.exec("appops set " + pkg + " RUN_IN_BACKGROUND allow", 4000L);
             ShizukuShell.exec("appops set " + pkg + " RUN_ANY_IN_BACKGROUND allow", 4000L);
             ShizukuShell.exec("appops set " + pkg + " SCHEDULE_EXACT_ALARM allow", 4000L);
+            ShizukuWatchdog.start(this);
             Log.i(TAG, "shizuku setup done");
         });
     }

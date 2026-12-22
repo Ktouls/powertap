@@ -9,7 +9,7 @@
     <string name="status_service_running">接管服务：运行中（已接管电源键）</string>
     <string name="status_service_waiting">接管服务：启动中…</string>
     <string name="status_service_need_root">接管服务：待机（无 Root / Shizuku，请开启无障碍服务）</string>
-    <string name="status_keepalive_on">保活：前台 · 心跳 · 任务守护 · Root 看门狗 · 点此打开应用设置</string>
+    <string name="status_keepalive_on">保活：前台 · 心跳 · 任务守护 · Root/Shizuku 看门狗 · 点此打开应用设置</string>
     <string name="status_keepalive_off">保活：已关闭</string>
     <string name="status_service_accessibility">接管服务：运行中（无障碍模式）</string>
     <string name="status_service_shizuku">接管服务：运行中（Shizuku 增强）</string>

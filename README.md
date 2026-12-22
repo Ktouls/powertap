@@ -49,7 +49,7 @@
 - 快速回放：守护程序额外创建 `/dev/uinput` 虚拟键盘（`powertap-virtual`），单击锁屏 / 亮屏与截屏直接注入 `KEY_POWER` / `KEY_SYSRQ`，不再每次启动 `input` 命令（约 300 ms 的 ART 启动开销），锁屏几乎与判定间隔同步。
 - Root 助手负责提权：自动授予通知权限、把应用加入电池优化白名单；动作通过 root `am start` 执行，绕过后台启动限制。
 - 前台常驻通知（低优先级，可一键「停用」）；开机自动恢复。
-- **保活**：多层守护。① 前台服务（START_STICKY）+ 常驻通知；② 60 秒 AlarmManager 心跳 + 15 分钟 JobScheduler 持久任务，发现服务不在就拉起（Root/Shizuku 下用 shell `am start-foreground-service` 兜底）；③ **Root 看门狗**：脱离应用进程的独立 root shell 守护（每 3 秒检查，进程被系统/厂商杀掉后数秒内拉起服务；检测到用户手动「强行停止」或卸载/关闭开关会自动退出，不跟系统对着干）；④ Root/Shizuku 自动加电池优化白名单并放开后台运行 / 精确闹钟 appops。界面状态里的「保活」一行点一下可打开本应用系统设置（无 Root 时把省电策略设为「无限制」/允许自启动）。实测 `kill -9` 应用进程后数秒内服务与守护程序自动恢复。
+- **保活**：多层守护。① 前台服务（START_STICKY）+ 常驻通知；② 60 秒 AlarmManager 心跳 + 15 分钟 JobScheduler 持久任务，发现服务不在就拉起（Root/Shizuku 下用 shell `am start-foreground-service` 兜底）；③ **Root 看门狗 / Shizuku 看门狗**：脱离应用进程的独立 shell 守护（Root 模式写应用 files 的 `watchdog.sh` 以 root 运行；Shizuku 模式写 `/data/local/tmp/powertap_watchdog.sh` 以 shell 身份运行），每 3 秒检查，进程被系统/厂商杀掉后数秒内用 `am start-foreground-service` 拉起服务；检测到用户手动「强行停止」或卸载/关闭开关会自动退出；无障碍服务被系统重新绑定时也会顺带拉起前台服务；④ Root/Shizuku 自动加电池优化白名单并放开后台运行 / 精确闹钟 appops。界面状态里的「保活」一行点一下可打开本应用系统设置（无 Root 时把省电策略设为「无限制」/允许自启动）。实测 `kill -9` 应用进程后数秒内服务与守护程序自动恢复。
 - 界面：四行手势（双击电源键 / 三击电源键 / 背部轻敲·两下 / 背部轻敲·三下），点每一行选择动作；按钮为圆角胶囊样式；电源键连击判定间隔可在 120–800 ms 调整（默认 350 ms）。
 - 目标或依赖应用未安装时会弹出提示。
 
