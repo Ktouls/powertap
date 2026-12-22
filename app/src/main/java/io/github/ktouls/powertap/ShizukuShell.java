@@ -87,28 +87,15 @@ public final class ShizukuShell {
             reader.setDaemon(true);
             reader.start();
 
-            long deadline = SystemClock.uptimeMillis() + timeoutMs;
-            boolean finished = false;
-            while (SystemClock.uptimeMillis() < deadline) {
-                try {
-                    p.exitValue();
-                    finished = true;
-                    break;
-                } catch (IllegalThreadStateException e) {
-                    try {
-                        Thread.sleep(20L);
-                    } catch (InterruptedException ie) {
-                        break;
-                    }
-                }
-            }
-            if (!finished) {
+            // Wait for the reader to see EOF (the pipe closes when the remote process exits).
+            reader.join(timeoutMs);
+            if (reader.isAlive()) {
                 try {
                     p.destroy();
                 } catch (Throwable ignored) {
                 }
+                reader.join(200L);
             }
-            reader.join(200L);
             return bos.toString("UTF-8").trim();
         } catch (Throwable t) {
             Log.w(TAG, "shizuku exec failed: " + command, t);

@@ -151,6 +151,13 @@ public class MainActivity extends Activity {
         });
 
         btnAccessibility.setOnClickListener(v -> {
+            if (ShizukuShell.isUsable()) {
+                toast("正在通过 Shizuku 开启无障碍服务…");
+                new Thread(() -> {
+                    AccessibilityEnabler.ensureEnabled(MainActivity.this);
+                }, "powertap-a11y-enable").start();
+                return;
+            }
             try {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             } catch (Throwable t) {

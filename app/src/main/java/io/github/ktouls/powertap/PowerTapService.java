@@ -69,6 +69,7 @@ public class PowerTapService extends Service {
 
     // Back tap detector.
     private BackTapDetector backTap;
+    private long lastA11yAutoTry;
 
     public static boolean isHelperRunning() {
         return sHelperRunning;
@@ -520,9 +521,23 @@ public class PowerTapService extends Service {
         @Override
         public void run() {
             refreshBackTap();
+            maybeAutoEnableAccessibility();
             main.postDelayed(this, 1500L);
         }
     };
+
+    /** When Shizuku is authorized and our accessibility service is off, enable it via Shizuku. */
+    private void maybeAutoEnableAccessibility() {
+        if (PowerKeyAccessibilityService.isConnected()) return;
+        long now = SystemClock.uptimeMillis();
+        if (now - lastA11yAutoTry < 4000L) return;
+        if (!ShizukuShell.isUsable()) return;
+        lastA11yAutoTry = now;
+        actionExec.execute(() -> {
+            boolean ok = AccessibilityEnabler.ensureEnabled(this);
+            Log.i(TAG, "a11y auto-enable via shizuku: " + ok);
+        });
+    }
 
     private void refreshBackTap() {
         if (backTap == null) return;
