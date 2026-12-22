@@ -18,6 +18,7 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
@@ -68,6 +69,11 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         requestNotificationPermission();
         findViews();
+        try {
+            String ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            ((TextView) findViewById(R.id.tv_version)).setText(ver);
+        } catch (Throwable ignored) {
+        }
         initListeners();
         loadPrefs();
         ensureService();
@@ -129,6 +135,10 @@ public class MainActivity extends Activity {
     }
 
     private void initListeners() {
+        swEnable.setThumbTintList(ColorStateList.valueOf(0xFFFFFFFF));
+        swEnable.setTrackTintList(new ColorStateList(
+                new int[][]{{android.R.attr.state_checked}, {}},
+                new int[]{getColor(R.color.accent), getColor(R.color.switch_track_off)}));
         swEnable.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (binding) return;
             Prefs.setEnabled(this, isChecked);
@@ -269,7 +279,7 @@ public class MainActivity extends Activity {
         if (w == null) return;
         w.setBackgroundDrawable(new ColorDrawable(0));
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        w.setLayout((int) (dm.widthPixels * 0.88f), ViewGroup.LayoutParams.WRAP_CONTENT);
+        w.setLayout((int) (dm.widthPixels * 0.86f), ViewGroup.LayoutParams.WRAP_CONTENT);
     }
 
     private void showActionChooser(final String trigger) {
@@ -284,10 +294,10 @@ public class MainActivity extends Activity {
                 getString(R.string.action_none)
         };
         String cur = Prefs.getAction(this, trigger);
-        int checked = ACTION_KEYS.length - 1;
+        final int[] selected = {ACTION_KEYS.length - 1};
         for (int i = 0; i < ACTION_KEYS.length; i++) {
             if (ACTION_KEYS[i].equals(cur)) {
-                checked = i;
+                selected[0] = i;
                 break;
             }
         }
@@ -296,25 +306,44 @@ public class MainActivity extends Activity {
         dlg.setContentView(R.layout.dialog_action);
         ((TextView) dlg.findViewById(R.id.dlg_title)).setText(triggerTitle(trigger));
 
-        final RadioGroup rg = dlg.findViewById(R.id.dlg_options);
-        ColorStateList accent = ColorStateList.valueOf(getColor(R.color.accent));
+        final LinearLayout list = dlg.findViewById(R.id.dlg_options);
+        final TextView[] marks = new TextView[items.length];
         for (int i = 0; i < items.length; i++) {
-            RadioButton rb = new RadioButton(this);
-            rb.setId(100 + i);
-            rb.setText(items[i]);
-            rb.setTextSize(16f);
-            rb.setTextColor(getColor(R.color.text_primary));
-            rb.setButtonTintList(accent);
-            rb.setPadding(0, dp(13), 0, dp(13));
-            RadioGroup.LayoutParams lp = new RadioGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            rg.addView(rb, lp);
+            final int idx = i;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(8), dp(12), dp(8), dp(12));
+            row.setClickable(true);
+            android.util.TypedValue tval = new android.util.TypedValue();
+            getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tval, true);
+            row.setBackground(getResources().getDrawable(tval.resourceId, getTheme()));
+
+            TextView mark = new TextView(this);
+            mark.setLayoutParams(new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
+            mark.setTextSize(16f);
+            mark.setTextColor(getColor(R.color.accent));
+            row.addView(mark);
+            marks[i] = mark;
+
+            TextView label = new TextView(this);
+            label.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            label.setText(items[i]);
+            label.setTextSize(16f);
+            label.setTextColor(getColor(R.color.text_primary));
+            row.addView(label);
+
+            row.setOnClickListener(v -> {
+                selected[0] = idx;
+                refreshChecks(marks, selected[0]);
+            });
+            list.addView(row);
         }
-        rg.check(100 + checked);
+        refreshChecks(marks, selected[0]);
 
         dlg.findViewById(R.id.dlg_cancel).setOnClickListener(v -> dlg.dismiss());
         dlg.findViewById(R.id.dlg_save).setOnClickListener(v -> {
-            int idx = rg.getCheckedRadioButtonId() - 100;
+            int idx = selected[0];
             if (idx < 0 || idx >= ACTION_KEYS.length) idx = ACTION_KEYS.length - 1;
             String key = ACTION_KEYS[idx];
             dlg.dismiss();
@@ -327,6 +356,12 @@ public class MainActivity extends Activity {
         });
         dlg.show();
         styleDialog(dlg);
+    }
+
+    private void refreshChecks(TextView[] marks, int selected) {
+        for (int i = 0; i < marks.length; i++) {
+            marks[i].setText(i == selected ? "\u2713" : "");
+        }
     }
 
     private void showCustomDialog(final String trigger) {
@@ -378,55 +413,51 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void setStatus(TextView tv, int res, boolean ok) {
-        tv.setText(res);
-        tv.setTextColor(getColor(ok ? R.color.ok : R.color.text_hint));
+    private void setStatusLine(TextView tv, int labelRes, int valRes, boolean ok) {
+        tv.setText(getString(labelRes) + "：" + getString(valRes));
+        tv.setTextColor(getColor(ok ? R.color.ok : R.color.text_secondary));
     }
 
     private void refreshStatus() {
         Boolean g = RootShell.grantedCached();
-        if (Boolean.TRUE.equals(g)) setStatus(statusRoot, R.string.status_root_granted, true);
-        else if (Boolean.FALSE.equals(g)) setStatus(statusRoot, R.string.status_root_denied, false);
-        else {
-            statusRoot.setText(R.string.status_root_unknown);
-            statusRoot.setTextColor(getColor(R.color.text_hint));
-        }
+        if (Boolean.TRUE.equals(g)) setStatusLine(statusRoot, R.string.label_root, R.string.status_root_granted, true);
+        else if (Boolean.FALSE.equals(g)) setStatusLine(statusRoot, R.string.label_root, R.string.status_root_denied, false);
+        else statusRoot.setText(getString(R.string.label_root) + "：" + getString(R.string.status_root_unknown));
 
         boolean a11y = PowerKeyAccessibilityService.isConnected();
-        setStatus(statusA11y, a11y ? R.string.status_a11y_on : R.string.status_a11y_off, a11y);
+        setStatusLine(statusA11y, R.string.label_a11y,
+                a11y ? R.string.status_a11y_on : R.string.status_a11y_off, a11y);
 
         boolean szPing = ShizukuShell.ping();
         boolean szOk = ShizukuShell.isPermissionGranted();
-        if (!szPing) setStatus(statusShizuku, R.string.status_shizuku_none, false);
-        else if (!szOk) setStatus(statusShizuku, R.string.status_shizuku_denied, false);
-        else setStatus(statusShizuku, R.string.status_shizuku_granted, true);
+        if (!szPing) {
+            setStatusLine(statusShizuku, R.string.label_shizuku, R.string.status_shizuku_none, false);
+        } else if (!szOk) {
+            setStatusLine(statusShizuku, R.string.label_shizuku, R.string.status_shizuku_denied, false);
+        } else {
+            setStatusLine(statusShizuku, R.string.label_shizuku, R.string.status_shizuku_granted, true);
+        }
         btnShizuku.setText(szOk ? R.string.btn_shizuku_granted : R.string.btn_shizuku);
         btnShizuku.setEnabled(!szOk);
 
         boolean enabled = Prefs.getEnabled(this);
         boolean running = PowerTapService.isHelperRunning();
-        if (!enabled) setStatus(statusService, R.string.status_service_off, false);
-        else if (running) setStatus(statusService, R.string.status_service_running, true);
-        else if (a11y) setStatus(statusService, R.string.status_service_accessibility, true);
-        else if (szOk) setStatus(statusService, R.string.status_service_shizuku, true);
-        else if (Boolean.FALSE.equals(g)) setStatus(statusService, R.string.status_service_need_root, false);
-        else setStatus(statusService, R.string.status_service_waiting, false);
+        if (!enabled) setStatusLine(statusService, R.string.label_service, R.string.status_service_off, false);
+        else if (running) setStatusLine(statusService, R.string.label_service, R.string.status_service_running, true);
+        else if (a11y) setStatusLine(statusService, R.string.label_service, R.string.status_service_accessibility, true);
+        else if (szOk) setStatusLine(statusService, R.string.label_service, R.string.status_service_shizuku, true);
+        else if (Boolean.FALSE.equals(g)) setStatusLine(statusService, R.string.label_service, R.string.status_service_need_root, false);
+        else setStatusLine(statusService, R.string.label_service, R.string.status_service_waiting, false);
 
         btnAccessibility.setText(a11y ? R.string.btn_accessibility_on : R.string.btn_accessibility);
         btnAccessibility.setEnabled(!a11y);
 
         if (enabled) {
             statusKeepAlive.setText(R.string.status_keepalive_on);
-            statusKeepAlive.setTextColor(getColor(R.color.text_secondary));
+            statusKeepAlive.setTextColor(getColor(R.color.ok));
         } else {
             statusKeepAlive.setText(R.string.status_keepalive_off);
-            statusKeepAlive.setTextColor(getColor(R.color.text_hint));
-        }
-
-        try {
-            String ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-            tvAbout.setText(getString(R.string.credits_desc, ver));
-        } catch (Throwable ignored) {
+            statusKeepAlive.setTextColor(getColor(R.color.text_secondary));
         }
     }
 
