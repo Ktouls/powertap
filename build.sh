@@ -20,7 +20,7 @@ AAPT2="${AAPT2:-$BUILD_TOOLS/aapt2}"
 ZIPALIGN="${ZIPALIGN:-$BUILD_TOOLS/zipalign}"
 APKSIGNER="${APKSIGNER:-$BUILD_TOOLS/apksigner}"
 OUT=build
-APK_NAME="${APK_NAME:-PowerTap-v1.2.0.apk}"
+APK_NAME="${APK_NAME:-PowerTap-v1.3.0.apk}"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/stage/lib/arm64-v8a"

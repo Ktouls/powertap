@@ -9,30 +9,46 @@
     <string name="status_service_running">接管服务：运行中（已接管电源键）</string>
     <string name="status_service_waiting">接管服务：启动中…</string>
     <string name="status_service_need_root">接管服务：未运行（需要 Root 权限）</string>
-    <string name="switch_enable">启用双击电源键接管</string>
-    <string name="section_action">双击电源键动作</string>
-    <string name="section_action_desc">常用快捷动作，并支持自定义深链 / 应用</string>
+    <string name="switch_enable">启用电源键接管</string>
+
+    <string name="section_action">触发动作</string>
+    <string name="section_action_desc">点一下每一行，为不同手势选择要执行的动作</string>
+    <string name="trigger_double">双击电源键</string>
+    <string name="trigger_triple">三击电源键</string>
+    <string name="trigger_back2">背部轻敲 · 两下</string>
+    <string name="trigger_back3">背部轻敲 · 三下</string>
+    <string name="value_none">无</string>
+    <string name="hint_backtap">「背部轻敲」仅在亮屏时检测；给轻敲两下 / 三下配置动作后才会启用加速度传感器（会略增耗电）。</string>
+
     <string name="action_alipay_pay">支付宝付款码</string>
     <string name="action_alipay_bus">支付宝乘车码</string>
     <string name="action_wechat_pay">微信付款码</string>
     <string name="action_custom">自定义</string>
     <string name="action_none">无</string>
     <string name="custom_hint">深链 URI（如 myapp://action）或应用包名</string>
-    <string name="section_interval">双击判定间隔</string>
-    <string name="interval_value">双击判定间隔：%1$d 毫秒</string>
-    <string name="interval_desc">两次按下电源键的间隔小于该值即视为双击；超过该值未按第二下即执行单击（亮屏 / 息屏）。长按约 0.55 秒弹出电源菜单。</string>
-    <string name="btn_test">测试当前动作</string>
+    <string name="custom_title">%1$s · 自定义动作</string>
+    <string name="custom_empty">请输入深链 URI 或应用包名</string>
+    <string name="dialog_save">保存</string>
+    <string name="dialog_cancel">取消</string>
+
+    <string name="section_interval">电源键连击判定间隔</string>
+    <string name="interval_value">连击判定间隔：%1$d 毫秒</string>
+    <string name="interval_desc">两次按下电源键的间隔小于该值才会被判为双击 / 三击；超过该值未按第二下即执行单击（亮屏 / 息屏）。长按约 0.55 秒弹出电源菜单。</string>
     <string name="btn_request_root">申请 Root 权限</string>
     <string name="btn_root_busy">正在请求 Root…</string>
+
     <string name="section_how">工作原理</string>
-    <string name="how_desc">通过 Root 启动内置守护程序 powertapd，用 EVIOCGRAB 独占电源键并通过虚拟输入设备快速回放按键：单击立即锁屏 / 亮屏，双击执行上方所选动作，长按弹出电源菜单；音量键 + 电源键保留截屏。\n\n无需无障碍服务，也不修改系统的「双击电源键」设置；停止接管或卸载应用后，电源键立即恢复系统原生行为。</string>
+    <string name="how_desc">通过 Root 启动内置守护程序 powertapd，用 EVIOCGRAB 独占电源键并通过虚拟输入设备快速回放按键：单击立即锁屏 / 亮屏，双击 / 三击执行上方所选动作，长按弹出电源菜单；音量键 + 电源键保留截屏；背部轻敲由加速度传感器识别。</string>
+
     <string name="section_credits">关于</string>
     <string name="credits_desc">开源项目 PowerTap · GPL-3.0 · 通用双击电源键接管工具。</string>
+
     <string name="notif_channel_name">接管运行状态</string>
     <string name="notif_channel_desc">双击电源键接管服务的常驻通知</string>
     <string name="notif_title">双击电源键正在运行</string>
     <string name="notif_text">已由 Root 接管电源键 · 点击查看设置</string>
     <string name="notif_stop">停用</string>
+
     <string name="power_menu_title">电源菜单</string>
     <string name="power_menu_shutdown">关机</string>
     <string name="power_menu_reboot">重启</string>

@@ -1,15 +1,15 @@
 package io.github.ktouls.powertap;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.Editable;
-import android.text.TextWatcher;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.RadioGroup;
+import android.widget.FrameLayout;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
@@ -17,24 +17,23 @@ import android.widget.Toast;
 
 /** Main settings screen of PowerTap. */
 public class MainActivity extends Activity {
-    private static final int[] RADIO_IDS = {
-            R.id.rb_alipay_pay, R.id.rb_alipay_bus, R.id.rb_wechat_pay,
-            R.id.rb_custom, R.id.rb_none
-    };
     private static final String[] ACTION_KEYS = {
             Prefs.ACTION_ALIPAY_PAY, Prefs.ACTION_ALIPAY_BUS, Prefs.ACTION_WECHAT_PAY,
             Prefs.ACTION_CUSTOM, Prefs.ACTION_NONE
     };
+    private static final String[] TRIGGERS = {
+            Prefs.TRIGGER_DOUBLE, Prefs.TRIGGER_TRIPLE,
+            Prefs.TRIGGER_BACK2, Prefs.TRIGGER_BACK3
+    };
 
     private Switch swEnable;
-    private RadioGroup rgAction;
-    private EditText etCustom;
-    private TextView tvWindowLabel;
     private TextView statusRoot;
     private TextView statusService;
+    private TextView tvWindowLabel;
     private SeekBar seekWindow;
-    private Button btnTest;
     private Button btnRoot;
+    private View[] rows;
+    private TextView[] rowValues;
 
     private boolean binding;
     private boolean rootBusy;
@@ -70,7 +69,6 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         ui.removeCallbacks(statusTick);
-        if (etCustom != null) Prefs.setCustomUri(this, etCustom.getText().toString().trim());
     }
 
     /** Starts the takeover service unless the user already denied root in this process. */
@@ -84,12 +82,17 @@ public class MainActivity extends Activity {
         statusRoot = findViewById(R.id.status_root);
         statusService = findViewById(R.id.status_service);
         swEnable = findViewById(R.id.sw_enable);
-        rgAction = findViewById(R.id.rg_action);
-        etCustom = findViewById(R.id.et_custom);
         tvWindowLabel = findViewById(R.id.tv_window_label);
         seekWindow = findViewById(R.id.seek_window);
-        btnTest = findViewById(R.id.btn_test);
         btnRoot = findViewById(R.id.btn_root);
+        rows = new View[]{
+                findViewById(R.id.row_double), findViewById(R.id.row_triple),
+                findViewById(R.id.row_back2), findViewById(R.id.row_back3)
+        };
+        rowValues = new TextView[]{
+                findViewById(R.id.row_double_value), findViewById(R.id.row_triple_value),
+                findViewById(R.id.row_back2_value), findViewById(R.id.row_back3_value)
+        };
     }
 
     private void initListeners() {
@@ -108,30 +111,10 @@ public class MainActivity extends Activity {
             refreshStatus();
         });
 
-        rgAction.setOnCheckedChangeListener((group, checkedId) -> {
-            if (binding) return;
-            String action = actionForRadio(checkedId);
-            if (action == null) return;
-            Prefs.setAction(this, action);
-            updateCustomVisibility(action);
-        });
-
-        etCustom.addTextChangedListener(new TextWatcher() {
-            @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-            }
-
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (binding) return;
-                Prefs.setCustomUri(MainActivity.this, s.toString().trim());
-            }
-        });
-
+        for (int i = 0; i < rows.length; i++) {
+            final String trigger = TRIGGERS[i];
+            rows[i].setOnClickListener(v -> showActionChooser(trigger));
+        }
 
         seekWindow.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -150,50 +133,123 @@ public class MainActivity extends Activity {
             }
         });
 
-        btnTest.setOnClickListener(v -> {
-            String action = Prefs.getAction(this);
-            String custom = etCustom.getText().toString().trim();
-            if (Boolean.FALSE.equals(RootShell.grantedCached())) {
-                toast("需要 Root 权限才能执行动作");
-                return;
-            }
-            ActionExecutor.executeAsync(this, action, custom);
-            toast("已触发测试");
-        });
-
         btnRoot.setOnClickListener(v -> requestRoot());
     }
 
     private void loadPrefs() {
         binding = true;
         swEnable.setChecked(Prefs.getEnabled(this));
-        String action = Prefs.getAction(this);
-        rgAction.check(radioForAction(action));
-        etCustom.setText(Prefs.getCustomUri(this));
         int ms = Prefs.getWindowMs(this);
         seekWindow.setProgress(ms - Prefs.MIN_WINDOW_MS);
         tvWindowLabel.setText(getString(R.string.interval_value, ms));
-        updateCustomVisibility(action);
         binding = false;
+        refreshRows();
     }
 
-    private static int radioForAction(String action) {
+    private void refreshRows() {
+        for (int i = 0; i < TRIGGERS.length; i++) {
+            rowValues[i].setText(describeAction(TRIGGERS[i]));
+        }
+    }
+
+    private CharSequence describeAction(String trigger) {
+        String a = Prefs.getAction(this, trigger);
+        if (Prefs.ACTION_NONE.equals(a)) return getString(R.string.value_none);
+        if (Prefs.ACTION_CUSTOM.equals(a)) {
+            String uri = Prefs.getCustomUri(this, trigger);
+            return uri.isEmpty() ? getString(R.string.action_custom) : uri;
+        }
+        int res = actionLabelRes(a);
+        return res == 0 ? getString(R.string.value_none) : getString(res);
+    }
+
+    private static int actionLabelRes(String action) {
+        if (Prefs.ACTION_ALIPAY_PAY.equals(action)) return R.string.action_alipay_pay;
+        if (Prefs.ACTION_ALIPAY_BUS.equals(action)) return R.string.action_alipay_bus;
+        if (Prefs.ACTION_WECHAT_PAY.equals(action)) return R.string.action_wechat_pay;
+        if (Prefs.ACTION_CUSTOM.equals(action)) return R.string.action_custom;
+        return R.string.action_none;
+    }
+
+    private String triggerTitle(String trigger) {
+        switch (trigger) {
+            case Prefs.TRIGGER_TRIPLE:
+                return getString(R.string.trigger_triple);
+            case Prefs.TRIGGER_BACK2:
+                return getString(R.string.trigger_back2);
+            case Prefs.TRIGGER_BACK3:
+                return getString(R.string.trigger_back3);
+            default:
+                return getString(R.string.trigger_double);
+        }
+    }
+
+    private void showActionChooser(final String trigger) {
+        final String[] items = new String[]{
+                getString(R.string.action_alipay_pay),
+                getString(R.string.action_alipay_bus),
+                getString(R.string.action_wechat_pay),
+                getString(R.string.action_custom),
+                getString(R.string.action_none)
+        };
+        String cur = Prefs.getAction(this, trigger);
+        int checked = ACTION_KEYS.length - 1;
         for (int i = 0; i < ACTION_KEYS.length; i++) {
-            if (ACTION_KEYS[i].equals(action)) return RADIO_IDS[i];
+            if (ACTION_KEYS[i].equals(cur)) {
+                checked = i;
+                break;
+            }
         }
-        return R.id.rb_custom;
+        final int[] selected = {checked};
+        new AlertDialog.Builder(this)
+                .setTitle(triggerTitle(trigger))
+                .setSingleChoiceItems(items, checked, (dialog, which) -> selected[0] = which)
+                .setPositiveButton(R.string.dialog_save, (dialog, which) -> {
+                    String key = ACTION_KEYS[selected[0]];
+                    if (Prefs.ACTION_CUSTOM.equals(key)) {
+                        showCustomDialog(trigger);
+                    } else {
+                        Prefs.setAction(this, trigger, key);
+                        afterPrefsChanged();
+                    }
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
     }
 
-    private static String actionForRadio(int radioId) {
-        for (int i = 0; i < RADIO_IDS.length; i++) {
-            if (RADIO_IDS[i] == radioId) return ACTION_KEYS[i];
-        }
-        return null;
+    private void showCustomDialog(final String trigger) {
+        final EditText et = new EditText(this);
+        et.setSingleLine(true);
+        et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        et.setHint(R.string.custom_hint);
+        String cur = Prefs.getCustomUri(this, trigger);
+        et.setText(cur);
+        if (!cur.isEmpty()) et.setSelection(cur.length());
+        int pad = Math.round(16f * getResources().getDisplayMetrics().density);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(et);
+
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.custom_title, triggerTitle(trigger)))
+                .setView(box)
+                .setPositiveButton(R.string.dialog_save, (dialog, which) -> {
+                    String v = et.getText().toString().trim();
+                    if (v.isEmpty()) {
+                        toast(getString(R.string.custom_empty));
+                        return;
+                    }
+                    Prefs.setAction(this, trigger, Prefs.ACTION_CUSTOM);
+                    Prefs.setCustomUri(this, trigger, v);
+                    afterPrefsChanged();
+                })
+                .setNegativeButton(R.string.dialog_cancel, null)
+                .show();
     }
 
-    private void updateCustomVisibility(String action) {
-        boolean custom = Prefs.ACTION_CUSTOM.equals(action);
-        etCustom.setVisibility(custom ? View.VISIBLE : View.GONE);
+    private void afterPrefsChanged() {
+        refreshRows();
+        if (Prefs.getEnabled(this)) PowerTapService.start(this);
     }
 
     private void refreshStatus() {

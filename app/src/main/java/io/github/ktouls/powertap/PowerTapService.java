@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -24,11 +25,14 @@ import java.util.concurrent.Executors;
 /**
  * Foreground service that owns the power key through the root helper "powertapd".
  *
- * Key handling (all on the main thread):
- *   single press  -> re-inject KEYCODE_POWER through root, so the system does its normal thing
- *                    (turn screen off / wake up)
- *   double press  -> run the configured action
- *   long press    -> show our power menu (shutdown / reboot)
+ * Power key gestures (main thread):
+ *   single  -> inject KEY_POWER through the root helper's uinput device (lock / wake)
+ *   double  -> run the double-press action (if a triple action is configured, waits for a 3rd press)
+ *   triple  -> run the triple-press action
+ *   long    -> our power menu (shutdown / reboot)
+ *   volume + power -> inject KEY_SYSRQ (system screenshot)
+ *
+ * Back taps (double / triple) are detected by {@link BackTapDetector}.
  */
 public class PowerTapService extends Service {
     private static final String TAG = "PowerTap";
@@ -53,10 +57,18 @@ public class PowerTapService extends Service {
     private boolean keyDown;
     private boolean longFired;
     private boolean doubleFired;
+    private boolean tripleFired;
     private boolean waitingSecond;
+    private boolean waitingThird;
+    private int clickCount;
     private long firstDownAt;
+    private long secondDownAt;
     private Runnable longTask;
     private Runnable singleTask;
+    private Runnable doubleTask;
+
+    // Back tap detector.
+    private BackTapDetector backTap;
 
     public static boolean isHelperRunning() {
         return sHelperRunning;
@@ -88,6 +100,8 @@ public class PowerTapService extends Service {
         super.onCreate();
         createChannel();
         goForeground();
+        backTap = new BackTapDetector(this, this::onBackTap);
+        main.postDelayed(sensorTick, 1500L);
     }
 
     @Override
@@ -97,6 +111,7 @@ public class PowerTapService extends Service {
             Prefs.setEnabled(this, false);
             wantRunning = false;
             stopHelper();
+            if (backTap != null) backTap.stop();
             stopForeground(true);
             stopSelf();
             return START_NOT_STICKY;
@@ -105,6 +120,7 @@ public class PowerTapService extends Service {
         wantRunning = Prefs.getEnabled(this);
         if (wantRunning) startHelperIfNeeded();
         else stopHelper();
+        refreshBackTap();
         return START_STICKY;
     }
 
@@ -113,6 +129,7 @@ public class PowerTapService extends Service {
         wantRunning = false;
         stopHelper();
         main.removeCallbacksAndMessages(null);
+        if (backTap != null) backTap.stop();
         actionExec.shutdownNow();
         super.onDestroy();
     }
@@ -268,10 +285,6 @@ public class PowerTapService extends Service {
         Log.i(TAG, "helper loop finished");
     }
 
-    // ---------------------------------------------------------------------------------------------
-    // Power key logic
-    // ---------------------------------------------------------------------------------------------
-
     /** Sends a one-line command ("PWR" / "SYSRQ") to the helper's fast uinput injector. */
     private synchronized boolean helperCommand(String cmd) {
         Process p = helperProcess;
@@ -287,43 +300,90 @@ public class PowerTapService extends Service {
         }
     }
 
-    private void onPowerDown() {
-        if (!wantRunning || !sHelperRunning) return;
-        long now = SystemClock.uptimeMillis();
-        int win = Prefs.getWindowMs(this);
-        if (waitingSecond && now - firstDownAt <= win) {
-            // Second press inside the window (measured from the first key-down) -> double press.
-            waitingSecond = false;
-            removeTask(singleTask);
-            singleTask = null;
-            removeTask(longTask);
-            longTask = null;
-            doubleFired = true;
-            keyDown = true;
-            longFired = false;
-            Log.i(TAG, "power double press");
-            ActionExecutor.executeAsync(this, Prefs.getAction(this), Prefs.getCustomUri(this));
-            return;
-        }
-        // New first press.
-        waitingSecond = false;
-        removeTask(singleTask);
-        singleTask = null;
-        keyDown = true;
-        longFired = false;
-        doubleFired = false;
-        firstDownAt = now;
+    // ---------------------------------------------------------------------------------------------
+    // Power key logic
+    // ---------------------------------------------------------------------------------------------
+
+    private void scheduleLong() {
+        removeTask(longTask);
+        longTask = null;
         final Runnable lt = new Runnable() {
             @Override
             public void run() {
-                if (keyDown && !doubleFired && !longFired) {
+                if (keyDown && !doubleFired && !tripleFired) {
                     longFired = true;
+                    waitingSecond = false;
+                    waitingThird = false;
+                    clickCount = 0;
+                    removeTask(singleTask);
+                    singleTask = null;
+                    removeTask(doubleTask);
+                    doubleTask = null;
                     onLongPress();
                 }
             }
         };
         longTask = lt;
         main.postDelayed(lt, LONG_PRESS_MS);
+    }
+
+    private void onPowerDown() {
+        if (!wantRunning || !sHelperRunning) return;
+        long now = SystemClock.uptimeMillis();
+        int win = Prefs.getWindowMs(this);
+        boolean tripleConfigured = !Prefs.ACTION_NONE.equals(
+                Prefs.getAction(this, Prefs.TRIGGER_TRIPLE));
+
+        if (waitingSecond && now - firstDownAt <= win) {
+            // Second press inside the window.
+            waitingSecond = false;
+            removeTask(singleTask);
+            singleTask = null;
+            clickCount = 2;
+            keyDown = true;
+            longFired = false;
+            secondDownAt = now;
+            scheduleLong();
+            if (tripleConfigured) {
+                // Defer the double action until we know whether a 3rd press follows.
+                waitingThird = true;
+                return;
+            }
+            doubleFired = true;
+            waitingThird = false;
+            Log.i(TAG, "power double press");
+            runTrigger(Prefs.TRIGGER_DOUBLE);
+            return;
+        }
+
+        if (waitingThird && now - secondDownAt <= win) {
+            // Third press inside the window -> triple action.
+            waitingThird = false;
+            removeTask(doubleTask);
+            doubleTask = null;
+            clickCount = 3;
+            keyDown = true;
+            longFired = false;
+            tripleFired = true;
+            Log.i(TAG, "power triple press");
+            runTrigger(Prefs.TRIGGER_TRIPLE);
+            return;
+        }
+
+        // New first press.
+        waitingSecond = false;
+        waitingThird = false;
+        clickCount = 1;
+        removeTask(singleTask);
+        singleTask = null;
+        removeTask(doubleTask);
+        doubleTask = null;
+        keyDown = true;
+        longFired = false;
+        doubleFired = false;
+        tripleFired = false;
+        firstDownAt = now;
+        scheduleLong();
     }
 
     private void onPowerUp() {
@@ -333,33 +393,94 @@ public class PowerTapService extends Service {
         longTask = null;
         if (longFired) {
             longFired = false;
+            resetSequence();
             return;
         }
         if (doubleFired) {
             doubleFired = false;
+            resetSequence();
+            return;
+        }
+        if (tripleFired) {
+            tripleFired = false;
+            resetSequence();
             return;
         }
         final int win = Prefs.getWindowMs(this);
-        long remaining = firstDownAt + win - now;
+
+        if (waitingThird) {
+            // Second press released; wait for a possible 3rd press.
+            final long remaining = secondDownAt + win - now;
+            if (remaining <= 0L) {
+                waitingThird = false;
+                fireDelayedDouble();
+                resetSequence();
+                return;
+            }
+            removeTask(doubleTask);
+            doubleTask = new Runnable() {
+                @Override
+                public void run() {
+                    if (waitingThird) {
+                        waitingThird = false;
+                        doubleTask = null;
+                        fireDelayedDouble();
+                        resetSequence();
+                    }
+                }
+            };
+            main.postDelayed(doubleTask, remaining);
+            return;
+        }
+
+        // First press released: wait for a possible second press.
+        final long remaining = firstDownAt + win - now;
         if (remaining <= 0L) {
-            // Already past the double-press window (e.g. a slightly longer press): act immediately.
-            waitingSecond = false;
             onSinglePress();
+            resetSequence();
             return;
         }
         waitingSecond = true;
-        final Runnable st = new Runnable() {
+        removeTask(singleTask);
+        singleTask = new Runnable() {
             @Override
             public void run() {
                 if (waitingSecond) {
                     waitingSecond = false;
                     singleTask = null;
                     onSinglePress();
+                    resetSequence();
                 }
             }
         };
-        singleTask = st;
-        main.postDelayed(st, remaining);
+        main.postDelayed(singleTask, remaining);
+    }
+
+    private void fireDelayedDouble() {
+        Log.i(TAG, "power double press");
+        runTrigger(Prefs.TRIGGER_DOUBLE);
+    }
+
+    private void runTrigger(String trigger) {
+        String action = Prefs.getAction(this, trigger);
+        if (Prefs.ACTION_NONE.equals(action)) return;
+        ActionExecutor.executeAsync(this, action, Prefs.getCustomUri(this, trigger));
+    }
+
+    private void resetSequence() {
+        keyDown = false;
+        waitingSecond = false;
+        waitingThird = false;
+        clickCount = 0;
+        longFired = false;
+        doubleFired = false;
+        tripleFired = false;
+        removeTask(longTask);
+        longTask = null;
+        removeTask(singleTask);
+        singleTask = null;
+        removeTask(doubleTask);
+        doubleTask = null;
     }
 
     private void removeTask(Runnable r) {
@@ -368,7 +489,7 @@ public class PowerTapService extends Service {
 
     private void onSinglePress() {
         Log.i(TAG, "power single press");
-        // Fast path: let the root helper inject KEY_POWER through /dev/uinput (no app_process startup).
+        // Fast path: let the root helper inject KEY_POWER through /dev/uinput.
         if (helperCommand("PWR")) return;
         actionExec.execute(() -> RootShell.exec("input keyevent 26", 5000L));
     }
@@ -386,15 +507,42 @@ public class PowerTapService extends Service {
     /** Volume key + Power together: let the system take a screenshot (KEYCODE_SYSRQ). */
     private void onChordPressed() {
         Log.i(TAG, "power chord (volume + power) -> screenshot");
-        waitingSecond = false;
-        removeTask(singleTask);
-        singleTask = null;
-        removeTask(longTask);
-        longTask = null;
-        keyDown = false;
-        longFired = false;
-        doubleFired = false;
+        resetSequence();
         if (helperCommand("SYSRQ")) return;
         actionExec.execute(() -> RootShell.exec("input keyevent 120", 5000L));
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Back tap (accelerometer)
+    // ---------------------------------------------------------------------------------------------
+
+    private final Runnable sensorTick = new Runnable() {
+        @Override
+        public void run() {
+            refreshBackTap();
+            main.postDelayed(this, 1500L);
+        }
+    };
+
+    private void refreshBackTap() {
+        if (backTap == null) return;
+        boolean want = wantRunning && Prefs.getEnabled(this);
+        if (want) {
+            boolean b2 = !Prefs.ACTION_NONE.equals(Prefs.getAction(this, Prefs.TRIGGER_BACK2));
+            boolean b3 = !Prefs.ACTION_NONE.equals(Prefs.getAction(this, Prefs.TRIGGER_BACK3));
+            want = b2 || b3;
+        }
+        if (want) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm == null || !pm.isInteractive()) want = false;
+        }
+        if (want) backTap.start();
+        else backTap.stop();
+    }
+
+    private void onBackTap(int count) {
+        final String trigger = count == 3 ? Prefs.TRIGGER_BACK3 : Prefs.TRIGGER_BACK2;
+        Log.i(TAG, "backtap gesture count=" + count);
+        runTrigger(trigger);
     }
 }
