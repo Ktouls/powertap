@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">电源手势</string>
+    <string name="app_name">快捷手势</string>
     <string name="app_subtitle">双击 / 三击电源键 · 背部轻敲 · 开源</string>
     <string name="status_root_unknown">Root：等待授权…</string>
     <string name="status_root_granted">Root：已授权</string>
@@ -56,11 +56,11 @@
     <string name="how_desc">有 Root 时：通过 Root 启动内置守护程序 powertapd，用 EVIOCGRAB 独占电源键并通过虚拟输入设备快速回放按键，单击立即锁屏 / 亮屏，双击 / 三击执行所选动作，长按弹出电源菜单；音量键 + 电源键保留截屏。无 Root 时：可开启无障碍服务监听电源键双击 / 三击（是否支持取决于系统是否向无障碍服务分发电源键），单击 / 长按 / 截屏仍由系统原生处理；已运行的 Shizuku 并授权后，动作可通过 Shizuku 以 adb shell 权限执行（am start / 唤醒 / 解除滑动锁屏等）。背部轻敲由加速度传感器识别，所有模式都可用。</string>
 
     <string name="section_credits">关于</string>
-    <string name="credits_desc">开源项目 PowerTap（电源手势）· GPL-3.0 · 通用电源键 / 背部轻敲手势工具。</string>
+    <string name="credits_desc">开源项目 PowerTap（快捷手势）· GPL-3.0 · 通用电源键 / 背部轻敲手势工具。</string>
 
-    <string name="notif_channel_name">电源手势运行状态</string>
-    <string name="notif_channel_desc">电源手势服务的常驻通知</string>
-    <string name="notif_title">电源手势正在运行</string>
+    <string name="notif_channel_name">快捷手势运行状态</string>
+    <string name="notif_channel_desc">快捷手势服务的常驻通知</string>
+    <string name="notif_title">快捷手势正在运行</string>
     <string name="notif_text">点击查看设置</string>
     <string name="notif_stop">停用</string>
 
