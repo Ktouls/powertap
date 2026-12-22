@@ -1,33 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">快捷手势</string>
-    <string name="app_subtitle">双击 / 三击电源键 · 背部轻敲 · 开源</string>
-    <string name="status_root_unknown">Root：等待授权…</string>
-    <string name="status_root_granted">Root：已授权</string>
-    <string name="status_root_denied">Root：未授权（无 Root 可使用无障碍）</string>
-    <string name="status_service_off">接管服务：已关闭</string>
-    <string name="status_service_running">接管服务：运行中（已接管电源键）</string>
-    <string name="status_service_waiting">接管服务：启动中…</string>
-    <string name="status_service_need_root">接管服务：待机（无 Root / Shizuku，请开启无障碍服务）</string>
-    <string name="status_keepalive_on">保活：前台 · 心跳 · 任务守护 · Root/Shizuku 看门狗 · 点此打开应用设置</string>
-    <string name="status_keepalive_off">保活：已关闭</string>
-    <string name="status_service_accessibility">接管服务：运行中（无障碍模式）</string>
-    <string name="status_service_shizuku">接管服务：运行中（Shizuku 增强）</string>
-    <string name="status_a11y_on">无障碍服务：已开启</string>
-    <string name="status_a11y_off">无障碍服务：未开启（无 Root 时监听电源键用）</string>
-    <string name="status_shizuku_none">Shizuku：未运行</string>
-    <string name="status_shizuku_denied">Shizuku：未授权（无 Root 时增强动作能力）</string>
-    <string name="status_shizuku_granted">Shizuku：已授权</string>
-    <string name="switch_enable">启用电源键接管</string>
+    <string name="app_subtitle">电源键连击与背部轻敲 · Root / 无障碍 / Shizuku</string>
 
-    <string name="section_action">触发动作</string>
-    <string name="section_action_desc">点一下每一行，为不同手势选择要执行的动作</string>
+    <string name="section_status">运行状态</string>
+    <string name="label_root">Root 权限</string>
+    <string name="label_a11y">无障碍服务</string>
+    <string name="label_shizuku">Shizuku</string>
+    <string name="label_service">接管服务</string>
+    <string name="status_root_unknown">检测中…</string>
+    <string name="status_root_granted">已授权</string>
+    <string name="status_root_denied">未授权</string>
+    <string name="status_a11y_on">已开启</string>
+    <string name="status_a11y_off">未开启</string>
+    <string name="status_shizuku_none">未运行</string>
+    <string name="status_shizuku_denied">未授权</string>
+    <string name="status_shizuku_granted">已授权</string>
+    <string name="status_service_off">已关闭</string>
+    <string name="status_service_running">运行中</string>
+    <string name="status_service_waiting">启动中…</string>
+    <string name="status_service_need_root">待机</string>
+    <string name="status_service_accessibility">运行中（无障碍）</string>
+    <string name="status_service_shizuku">运行中（Shizuku）</string>
+    <string name="switch_enable">启用电源键接管</string>
+    <string name="status_keepalive_on">保活已启用</string>
+    <string name="status_keepalive_off">保活已关闭</string>
+    <string name="keepalive_link">应用设置 ›</string>
+
+    <string name="section_action">手势动作</string>
+    <string name="section_action_desc">点按任意一行，为该手势选择要执行的动作</string>
     <string name="trigger_double">双击电源键</string>
     <string name="trigger_triple">三击电源键</string>
     <string name="trigger_back2">背部轻敲 · 两下</string>
     <string name="trigger_back3">背部轻敲 · 三下</string>
     <string name="value_none">无</string>
-    <string name="hint_backtap">「背部轻敲」仅在亮屏时检测；给轻敲两下 / 三下配置动作后才会启用加速度传感器（会略增耗电）。</string>
+    <string name="chevron">›</string>
+    <string name="hint_backtap">背部轻敲仅在亮屏时检测；配置两下 / 三下动作后启用加速度传感器，熄屏自动停用以省电。</string>
 
     <string name="action_mi_pay">公交 / 门卡（钱包）</string>
     <string name="action_camera">相机</string>
@@ -42,23 +50,27 @@
     <string name="custom_empty">请输入深链 URI 或应用包名</string>
     <string name="dialog_save">保存</string>
     <string name="dialog_cancel">取消</string>
-    <string name="camera_permission_reason">手电筒需要相机权限</string>
     <string name="camera_permission_denied">未授予相机权限，无法切换手电筒</string>
     <string name="no_transit_app">未找到可用的公交 / 门卡 / 钱包应用</string>
 
-    <string name="section_interval">电源键连击判定间隔</string>
-    <string name="interval_value">连击判定间隔：%1$d 毫秒</string>
-    <string name="interval_desc">两次按下电源键的间隔小于该值才会被判为双击 / 三击；超过该值未按第二下即执行单击（亮屏 / 息屏）。长按约 0.55 秒弹出电源菜单。</string>
+    <string name="section_interval">连击判定间隔</string>
+    <string name="interval_value">%1$d 毫秒</string>
+    <string name="interval_desc">两次按下电源键的间隔小于该值才算双击 / 三击；超时未按第二下立即执行单击（亮屏 / 息屏）。长按约 0.55 秒弹出电源菜单。</string>
+
     <string name="btn_accessibility">开启无障碍服务</string>
+    <string name="btn_accessibility_on">无障碍已开启</string>
     <string name="btn_shizuku">Shizuku 授权</string>
     <string name="btn_shizuku_granted">Shizuku 已授权</string>
-    <string name="a11y_desc">无 Root 模式：监听电源键双击 / 三击以触发已配置的动作；不读取屏幕内容，不拦截按键。</string>
+
+    <string name="a11y_desc">无 Root 模式：监听电源键双击 / 三击以触发已配置的动作；不读取屏幕内容，不拦截按键。</string>
 
     <string name="section_how">工作原理</string>
-    <string name="how_desc">有 Root 时：通过 Root 启动内置守护程序 powertapd，用 EVIOCGRAB 独占电源键并通过虚拟输入设备快速回放按键，单击立即锁屏 / 亮屏，双击 / 三击执行所选动作，长按弹出电源菜单；音量键 + 电源键保留截屏。无 Root 时：可开启无障碍服务监听电源键双击 / 三击（是否支持取决于系统是否向无障碍服务分发电源键），单击 / 长按 / 截屏仍由系统原生处理；已运行的 Shizuku 并授权后，动作可通过 Shizuku 以 adb shell 权限执行（am start / 唤醒 / 解除滑动锁屏等）。背部轻敲由加速度传感器识别，所有模式都可用。</string>
+    <string name="how_desc">有 Root：内置守护程序独占电源键，单击锁屏 / 亮屏，双击、三击执行动作，长按弹出电源菜单，音量键 + 电源键截屏。无 Root：无障碍服务监听双击 / 三击；Shizuku 授权后以 adb 权限执行动作。背部轻敲由加速度传感器识别。</string>
 
     <string name="section_credits">关于</string>
-    <string name="credits_desc">开源项目 PowerTap（快捷手势）· GPL-3.0 · 通用电源键 / 背部轻敲手势工具。</string>
+    <string name="project_link">项目地址：github.com/Ktouls/powertap ›</string>
+    <string name="project_url">https://github.com/Ktouls/powertap</string>
+    <string name="credits_desc">快捷手势（PowerTap）· %1$s · GPL-3.0 开源</string>
 
     <string name="notif_channel_name">快捷手势运行状态</string>
     <string name="notif_channel_desc">快捷手势服务的常驻通知</string>
