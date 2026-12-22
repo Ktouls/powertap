@@ -1,12 +1,8 @@
 # PowerTap · 双击电源键
 
-通用 Android **电源键 / 背部轻敲** 手势工具：通过 Root 直接接管电源键，支持双击 / 三击电源键与背部轻敲两下 / 三下，每种手势都可以自由绑定动作（内置支付宝 / 微信快捷码，也支持任意自定义深链 URI 或应用）。无厂商定制依赖。
+通用 Android **电源键 / 背部轻敲** 手势工具：支持双击 / 三击电源键与背部轻敲两下 / 三下，每种手势都可以自由绑定动作（内置支付宝 / 微信快捷码，也支持任意自定义深链 URI 或应用）。有 Root 用 Root，无 Root 可用**无障碍 + Shizuku**，背部轻敲用加速度传感器。无厂商定制依赖。
 
-> 无需无障碍服务，不修改系统「双击电源键」设置；停止接管或卸载后，电源键立即恢复系统原生行为。
-
-<p align="center">
-  <img src="docs/screenshot.png" width="300" alt="PowerTap 截图" />
-</p>
+> Root 模式下无需无障碍服务、不修改系统「双击电源键」设置；停止接管或卸载后，电源键立即恢复系统原生行为。
 
 ## 功能
 
@@ -14,6 +10,9 @@
 
 | 选项 | 实际行为 |
 | --- | --- |
+| 公交 / 门卡（钱包） | 优先小米钱包 Mi Pay（`com.miui.tsmclient`，存在时）；其他机型回退支付宝乘车码；都没有时提示 |
+| 相机 | 系统标准 `android.media.action.STILL_IMAGE_CAMERA`（任意相机应用通用） |
+| 手电筒 | `CameraManager.setTorchMode()`（Android 6+ 通用；Root/Shizuku 自动授予相机权限，否则首次选择时请求权限） |
 | 支付宝付款码 | `alipays://platformapi/startapp?appId=20000056&source=shortcut` |
 | 支付宝乘车码 | `alipays://platformapi/startapp?appId=20002047&chInfo=xiaomi_wallet_kjzm&scene=busMetro` |
 | 微信付款码 | `com.tencent.mm/.plugin.offline.ui.WalletOfflineCoinPurseUI`（`key_entry_scene=2`） |
@@ -33,6 +32,15 @@
 - **轻敲两下 / 轻敲三下**：分别执行对应动作；配置了三击动作时两下会等三击窗口过去再触发
 - 由本应用内置的加速度传感器检测器实现（非厂商接口，通用 Android）。只在**亮屏**且至少配置了一个轻敲动作时启用加速度传感器；熄屏自动停止以省电
 - 判定基于「安静期后的短促冲击 + 连续敲击间隔」，对敲击力度/手机壳/机身有一定敏感性；阈值可能需要按机型微调（见已知限制）
+
+**运行模式**（自动按可用能力选择）：
+
+1. **Root 模式**（推荐，功能最全）：Root 守护程序 EVIOCGRAB 独占电源键 + uinput 快速回放 + 动作 `am start`。
+2. **无 Root · 无障碍模式**：开启无障碍服务后监听电源键双击 / 三击（只观察不拦截，单击 / 长按 / 截屏保持系统原生行为；能否收到电源键取决于系统）。动作使用普通 `startActivity` 启动。
+3. **无 Root · Shizuku 增强**：Shizuku 正在运行且授权给本应用时，动作改用 Shizuku 的 shell 权限执行 `am start` / `input` / `wm dismiss-keyguard`（与 Root 模式同样的启动路径），适合配合无障碍模式使用。点「Shizuku 授权」会弹出 Shizuku 自己的授权对话框。
+4. **背部轻敲**在任何模式下都可用（加速度传感器）。
+
+> 注意：KernelSU / Magisk 等只能在 Root 管理器中授权，本应用不提供「申请 Root」按钮；未授权时会在 Root 管理器里显示本应用，手动允许后重开本应用即可。
 
 其他特性：
 
@@ -61,9 +69,9 @@
 ## 使用
 
 1. 安装 APK（见 Release）。
-2. 打开应用 → 首次启动会触发 Root 管理器的授权弹窗，请点「允许」。
-   - 如果被拒绝或没有弹窗：在 KernelSU / Magisk 的超级用户列表中手动为本应用开启权限，回到应用点击「申请 Root 权限」。
-3. 状态栏显示「Root：已授权 / 接管服务：运行中（已接管电源键）」后，双击电源键即可。
+2. 有 Root：在 KernelSU / Magisk 的超级用户列表中手动为本应用开启权限（应用不会也不能主动申请），然后重新打开本应用，状态会显示「Root：已授权」。
+3. 无 Root：点「开启无障碍服务」在系统无障碍设置中打开本应用的服务；如果安装了正在运行的 Shizuku，可点「Shizuku 授权」再允许一次，动作会以 shell 权限执行。
+4. 状态栏显示运行模式（Root 接管 / 无障碍模式 / Shizuku 增强）后，双击电源键即可。
 4. 在动作列表中切换选项，或选择「自定义」填入深链 / 包名；「测试当前动作」可不按电源键直接验证。
 
 ### 自定义动作示例
@@ -74,13 +82,16 @@
 
 ## 权限说明
 
-| 权限 | 用途 | 获取方式 |
+| 权限 / 能力 | 用途 | 获取方式 |
 | --- | --- | --- |
-| Root（`su`） | 读取电源键、执行动作、唤醒屏幕 | 用户在 Root 管理器授权 |
-| `POST_NOTIFICATIONS` | 前台服务通知 | Root `pm grant` 自动授予 |
+| Root（`su`，可选） | 独占电源键、执行动作、唤醒屏幕 | 用户在 Root 管理器手动授权 |
+| 无障碍服务（可选） | 无 Root 时监听电源键双击 / 三击 | 用户在系统无障碍设置手动开启 |
+| Shizuku（可选） | 无 Root 时以 shell 权限执行动作 | Shizuku 运行中时在应用内点「Shizuku 授权」 |
+| `CAMERA` | 切换手电筒（不打开相机预览） | 选择手电筒动作时系统弹窗 / Root 或 Shizuku 自动授予 |
+| `POST_NOTIFICATIONS` | 前台服务通知 | Android 13+ 系统弹窗（有 Root 时自动授予） |
 | `RECEIVE_BOOT_COMPLETED` | 开机自动启动接管 | 安装时 |
 
-无需 `SYSTEM_ALERT_WINDOW`、无需无障碍服务。
+内置 Shizuku API / Provider（dev.rikka.shizuku，MIT License）用于 Shizuku 对接；不使用 `SYSTEM_ALERT_WINDOW`。
 
 ## 构建
 
@@ -116,7 +127,11 @@ aarch64-linux-gnu-gcc -static -O2 -o app/src/main/jniLibs/arm64-v8a/libpowertapd
 - **安全锁屏**：设置 PIN / 图案 / 密码时，多数第三方应用界面在锁屏上无法直接显示（Android 限制），触发后会等待用户解锁。
   - 若锁屏为「滑动」等非安全锁屏，应用会通过 `wm dismiss-keyguard` 自动解锁再展示目标。
 - **微信付款码**：通过微信的组件 intent 直接拉起，微信版本更新可能导致组件变化失效。
-- 若 Root 管理器在后台不弹授权框，可先打开一次 Root 管理器再回到本应用点「申请 Root 权限」。
+- **公交 / 门卡（钱包）**：小米钱包 Mi Pay 的入口是厂商接口（仅小米设备存在时使用）；非小米设备会自动回退到支付宝乘车码，否则提示未找到钱包应用。
+- **相机 / 手电筒**：均为 Android 标准接口（STILL_IMAGE_CAMERA / CameraManager），不依赖 MIUI；相机在安全锁屏上能否直接显示取决于各机型相机应用。
+- Root 授权只能在 Root 管理器中进行（KernelSU 等不支持应用内申请）；授权后重新打开应用即可识别。
+- **无 Root 无障碍模式限制**：部分系统（实测 HyperOS 4 / Android 17）不会把电源键事件分发给无障碍按键过滤器，此时无障碍模式无法监听双击 / 三击（仍可用背部轻敲；若本机装有 Shizuku，动作能力仍可增强）。即使能收到电源键，无障碍模式也是只观察不拦截：锁屏状态下动作界面能否显示取决于目标应用与锁屏安全性。
+- **Shizuku 模式**：需要 Shizuku 正在运行并授权本应用；不修改系统，重启失活后需重新启动 Shizuku；Shizuku 仅提供 adb shell 级权限，无法读取 `/dev/input` 独占电源键（所以电源键监听仍靠无障碍）。
 - 长按电源菜单为本应用自带的简化菜单（关机 / 重启）；不包含紧急 SOS / 高级重启等厂商自定义功能。
 - 「音量键 + 电源键」截屏：电源键被本应用接管，所以由本应用识别组合键后触发系统截屏（`KEYCODE_SYSRQ`）。只有音量键刚刚按下（≤250 ms）再按电源键才会识别为截屏；长时间按住音量键再按电源键仍按普通电源键处理（正常息屏）。音量键仍由系统原生处理，按下瞬间可能出现音量面板/音量微调。
 - 「背部轻敲」为加速度传感器启发式检测：需要较清脆的敲击；戴厚壳/桌面放置/行走中可能识别不到或误触发。若识别不灵敏可在 logcat 查看 `PowerTap: btap impulse peak=...` 的冲击峰值反馈调整阈值（当前 `TAP_PEAK = 5.5 m/s²`）。
@@ -125,6 +140,7 @@ aarch64-linux-gnu-gcc -static -O2 -o app/src/main/jniLibs/arm64-v8a/libpowertapd
 ## 参考与致谢
 
 - 支付宝 / 微信快捷码的深链与组件名参考了公开的 `ShortCutActionsUtils` 实现。
+- Shizuku API / Provider 版权归 RikkaApps（MIT License）。
 - 图标由本仓库自行绘制。
 
 ## License

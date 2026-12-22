@@ -20,7 +20,7 @@ AAPT2="${AAPT2:-$BUILD_TOOLS/aapt2}"
 ZIPALIGN="${ZIPALIGN:-$BUILD_TOOLS/zipalign}"
 APKSIGNER="${APKSIGNER:-$BUILD_TOOLS/apksigner}"
 OUT=build
-APK_NAME="${APK_NAME:-PowerTap-v1.3.0.apk}"
+APK_NAME="${APK_NAME:-PowerTap-v1.4.0.apk}"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/stage/lib/arm64-v8a"
@@ -34,12 +34,14 @@ $AAPT2 link -I "$ANDROID_JAR" --manifest app/src/main/AndroidManifest.xml \
     --min-sdk-version 23 --target-sdk-version 36
 
 echo "[3/6] javac"
+LIBS_CP=$(find app/libs -name '*.jar' 2>/dev/null | tr '\n' ':')
 javac -source 8 -target 8 -bootclasspath "$ANDROID_JAR:$BUILD_TOOLS/core-lambda-stubs.jar" -nowarn -encoding UTF-8 \
-    -d "$OUT/classes" $(find app/src/main/java "$OUT/gen" -name '*.java')
+    -classpath "$LIBS_CP" -d "$OUT/classes" $(find app/src/main/java "$OUT/gen" -name '*.java')
 
 echo "[4/6] d8"
 jar cf "$OUT/classes.jar" -C "$OUT/classes" .
-"$BUILD_TOOLS/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$OUT" "$OUT/classes.jar"
+LIB_JARS=$(find app/libs -name '*.jar' 2>/dev/null)
+"$BUILD_TOOLS/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$OUT" "$OUT/classes.jar" $LIB_JARS
 
 echo "[5/6] package"
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"

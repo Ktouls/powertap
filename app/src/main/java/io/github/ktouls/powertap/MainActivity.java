@@ -2,7 +2,11 @@ package io.github.ktouls.powertap;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
@@ -18,6 +22,7 @@ import android.widget.Toast;
 /** Main settings screen of PowerTap. */
 public class MainActivity extends Activity {
     private static final String[] ACTION_KEYS = {
+            Prefs.ACTION_MI_PAY, Prefs.ACTION_CAMERA, Prefs.ACTION_TORCH,
             Prefs.ACTION_ALIPAY_PAY, Prefs.ACTION_ALIPAY_BUS, Prefs.ACTION_WECHAT_PAY,
             Prefs.ACTION_CUSTOM, Prefs.ACTION_NONE
     };
@@ -28,15 +33,17 @@ public class MainActivity extends Activity {
 
     private Switch swEnable;
     private TextView statusRoot;
+    private TextView statusA11y;
+    private TextView statusShizuku;
     private TextView statusService;
     private TextView tvWindowLabel;
     private SeekBar seekWindow;
-    private Button btnRoot;
+    private Button btnAccessibility;
+    private Button btnShizuku;
     private View[] rows;
     private TextView[] rowValues;
 
     private boolean binding;
-    private boolean rootBusy;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable statusTick = new Runnable() {
         @Override
@@ -50,6 +57,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        requestNotificationPermission();
         findViews();
         initListeners();
         loadPrefs();
@@ -60,6 +68,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         loadPrefs();
+        ensureCameraPermissionIfNeeded();
         ensureService();
         ui.removeCallbacks(statusTick);
         ui.post(statusTick);
@@ -71,20 +80,32 @@ public class MainActivity extends Activity {
         ui.removeCallbacks(statusTick);
     }
 
-    /** Starts the takeover service unless the user already denied root in this process. */
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+            try {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** Starts the takeover service (works in both root and accessibility modes). */
     private void ensureService() {
         if (!Prefs.getEnabled(this)) return;
-        if (Boolean.FALSE.equals(RootShell.grantedCached())) return;
         PowerTapService.start(this);
     }
 
     private void findViews() {
         statusRoot = findViewById(R.id.status_root);
+        statusA11y = findViewById(R.id.status_a11y);
+        statusShizuku = findViewById(R.id.status_shizuku);
         statusService = findViewById(R.id.status_service);
         swEnable = findViewById(R.id.sw_enable);
         tvWindowLabel = findViewById(R.id.tv_window_label);
         seekWindow = findViewById(R.id.seek_window);
-        btnRoot = findViewById(R.id.btn_root);
+        btnAccessibility = findViewById(R.id.btn_accessibility);
+        btnShizuku = findViewById(R.id.btn_shizuku);
         rows = new View[]{
                 findViewById(R.id.row_double), findViewById(R.id.row_triple),
                 findViewById(R.id.row_back2), findViewById(R.id.row_back3)
@@ -100,11 +121,7 @@ public class MainActivity extends Activity {
             if (binding) return;
             Prefs.setEnabled(this, isChecked);
             if (isChecked) {
-                if (Boolean.FALSE.equals(RootShell.grantedCached())) {
-                    toast("请先授予 Root 权限");
-                } else {
-                    PowerTapService.start(this);
-                }
+                PowerTapService.start(this);
             } else {
                 PowerTapService.stop(this);
             }
@@ -133,7 +150,23 @@ public class MainActivity extends Activity {
             }
         });
 
-        btnRoot.setOnClickListener(v -> requestRoot());
+        btnAccessibility.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            } catch (Throwable t) {
+                toast("无法打开无障碍设置：" + t.getClass().getSimpleName());
+            }
+        });
+
+        btnShizuku.setOnClickListener(v -> {
+            if (!ShizukuShell.ping()) {
+                toast("Shizuku 未运行");
+            } else if (ShizukuShell.isPermissionGranted()) {
+                toast("Shizuku 已授权");
+            } else {
+                ShizukuShell.requestPermission();
+            }
+        });
     }
 
     private void loadPrefs() {
@@ -164,6 +197,9 @@ public class MainActivity extends Activity {
     }
 
     private static int actionLabelRes(String action) {
+        if (Prefs.ACTION_MI_PAY.equals(action)) return R.string.action_mi_pay;
+        if (Prefs.ACTION_CAMERA.equals(action)) return R.string.action_camera;
+        if (Prefs.ACTION_TORCH.equals(action)) return R.string.action_torch;
         if (Prefs.ACTION_ALIPAY_PAY.equals(action)) return R.string.action_alipay_pay;
         if (Prefs.ACTION_ALIPAY_BUS.equals(action)) return R.string.action_alipay_bus;
         if (Prefs.ACTION_WECHAT_PAY.equals(action)) return R.string.action_wechat_pay;
@@ -186,6 +222,9 @@ public class MainActivity extends Activity {
 
     private void showActionChooser(final String trigger) {
         final String[] items = new String[]{
+                getString(R.string.action_mi_pay),
+                getString(R.string.action_camera),
+                getString(R.string.action_torch),
                 getString(R.string.action_alipay_pay),
                 getString(R.string.action_alipay_bus),
                 getString(R.string.action_wechat_pay),
@@ -249,7 +288,25 @@ public class MainActivity extends Activity {
 
     private void afterPrefsChanged() {
         refreshRows();
+        ensureCameraPermissionIfNeeded();
         if (Prefs.getEnabled(this)) PowerTapService.start(this);
+    }
+
+    private void ensureCameraPermissionIfNeeded() {
+        boolean need = false;
+        for (String t : TRIGGERS) {
+            if (Prefs.ACTION_TORCH.equals(Prefs.getAction(this, t))) {
+                need = true;
+                break;
+            }
+        }
+        if (need && Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission("android.permission.CAMERA") != PackageManager.PERMISSION_GRANTED) {
+            try {
+                requestPermissions(new String[]{"android.permission.CAMERA"}, 2);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private void refreshStatus() {
@@ -258,36 +315,27 @@ public class MainActivity extends Activity {
         else if (Boolean.FALSE.equals(g)) statusRoot.setText(R.string.status_root_denied);
         else statusRoot.setText(R.string.status_root_unknown);
 
+        boolean a11y = PowerKeyAccessibilityService.isConnected();
+        statusA11y.setText(a11y ? R.string.status_a11y_on : R.string.status_a11y_off);
+
+        boolean szPing = ShizukuShell.ping();
+        boolean szOk = ShizukuShell.isPermissionGranted();
+        if (!szPing) statusShizuku.setText(R.string.status_shizuku_none);
+        else if (!szOk) statusShizuku.setText(R.string.status_shizuku_denied);
+        else statusShizuku.setText(R.string.status_shizuku_granted);
+        btnShizuku.setText(szOk ? R.string.btn_shizuku_granted : R.string.btn_shizuku);
+        btnShizuku.setEnabled(!szOk);
+
         boolean enabled = Prefs.getEnabled(this);
         boolean running = PowerTapService.isHelperRunning();
         if (!enabled) statusService.setText(R.string.status_service_off);
         else if (running) statusService.setText(R.string.status_service_running);
+        else if (a11y) statusService.setText(R.string.status_service_accessibility);
+        else if (szOk) statusService.setText(R.string.status_service_shizuku);
         else if (Boolean.FALSE.equals(g)) statusService.setText(R.string.status_service_need_root);
         else statusService.setText(R.string.status_service_waiting);
 
-        btnRoot.setEnabled(!rootBusy && !Boolean.TRUE.equals(g));
-    }
-
-    private void requestRoot() {
-        if (rootBusy || Boolean.TRUE.equals(RootShell.grantedCached())) return;
-        rootBusy = true;
-        btnRoot.setEnabled(false);
-        btnRoot.setText(R.string.btn_root_busy);
-        new Thread(() -> {
-            boolean ok = RootShell.requestRoot(30000L);
-            if (ok) RootShell.setupPermissions(MainActivity.this);
-            runOnUiThread(() -> {
-                rootBusy = false;
-                btnRoot.setText(R.string.btn_request_root);
-                refreshStatus();
-                if (ok) {
-                    toast("Root 已授权");
-                    if (Prefs.getEnabled(MainActivity.this)) PowerTapService.start(MainActivity.this);
-                } else {
-                    toast("未获得 Root 权限");
-                }
-            });
-        }, "powertap-root-request").start();
+        btnAccessibility.setEnabled(!a11y);
     }
 
     private void toast(String msg) {

@@ -10,6 +10,9 @@ public final class Prefs {
     private static final String K_ENABLED = "enabled";
     private static final String K_WINDOW_MS = "double_window_ms";
 
+    public static final String ACTION_MI_PAY = "mi_pay";
+    public static final String ACTION_CAMERA = "camera";
+    public static final String ACTION_TORCH = "torch";
     public static final String ACTION_ALIPAY_PAY = "alipay_pay";
     public static final String ACTION_ALIPAY_BUS = "alipay_bus";
     public static final String ACTION_WECHAT_PAY = "wechat_pay";
@@ -62,7 +65,8 @@ public final class Prefs {
     }
 
     private static boolean isKnownAction(String v) {
-        return ACTION_ALIPAY_PAY.equals(v) || ACTION_ALIPAY_BUS.equals(v)
+        return ACTION_MI_PAY.equals(v) || ACTION_CAMERA.equals(v) || ACTION_TORCH.equals(v)
+                || ACTION_ALIPAY_PAY.equals(v) || ACTION_ALIPAY_BUS.equals(v)
                 || ACTION_WECHAT_PAY.equals(v) || ACTION_CUSTOM.equals(v)
                 || ACTION_NONE.equals(v);
     }
