@@ -88,17 +88,21 @@ static void setup_thaw_watch(const char *pid_s, const char *uid_s) {
 
 static void thaw_app(void) {
     if (g_freeze_path[0] == 0) return;
-    int fd = open(g_freeze_path, O_RDWR | O_CLOEXEC);
-    if (fd < 0) return;
+    /* Read with O_RDONLY first: closing a file opened for writing fires IN_CLOSE_WRITE,
+     * which would wake our own inotify watch in an endless loop. */
     char b[8] = {0};
+    int fd = open(g_freeze_path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return;
     ssize_t n = read(fd, b, sizeof(b) - 1);
+    close(fd);
     if (n > 0 && b[0] == '1') {
-        lseek(fd, 0, SEEK_SET);
-        if (write(fd, "0", 1) == 1) {
+        int wfd = open(g_freeze_path, O_WRONLY | O_CLOEXEC);
+        if (wfd < 0) return;
+        if (write(wfd, "0", 1) == 1) {
             printf("THAW\n");
         }
+        close(wfd);
     }
-    close(fd);
 }
 
 static void on_sig(int sig) {

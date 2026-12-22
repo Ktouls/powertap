@@ -33,6 +33,7 @@
 其他特性：
 
 - 通用实现：通过 Linux `/dev/input` + `EVIOCGRAB` 独占读取电源键，**不依赖 MIUI / HyperOS 的系统设置**，也不依赖 AccessibilityService 按键过滤（部分系统不会把电源键送到无障碍 Filter）。
+- 自动解冻：守护程序用 inotify 监视本应用的 cgroup freezer，系统（如 MIUI / HyperOS 省电冻结）冻结应用时立即写 0 解冻，避免后台状态下按电源键没反应或锁不了屏。
 - 快速回放：守护程序额外创建 `/dev/uinput` 虚拟键盘（`powertap-virtual`），单击锁屏 / 亮屏与截屏直接注入 `KEY_POWER` / `KEY_SYSRQ`，不再每次启动 `input` 命令（约 300 ms 的 ART 启动开销），锁屏几乎与判定间隔同步。
 - Root 助手负责提权：自动授予 CAMERA / 通知权限、把应用加入电池优化白名单；动作通过 root `am start` / `input keyevent` 执行，绕过后台启动限制。
 - 前台常驻通知（低优先级，可一键「停用」）；开机自动恢复。
