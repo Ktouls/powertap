@@ -17,6 +17,8 @@ ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
 BUILD_TOOLS="${BUILD_TOOLS:-$ANDROID_HOME/build-tools/36.1.0}"
 ANDROID_JAR="${ANDROID_JAR:-$ANDROID_HOME/platforms/android-36/android.jar}"
 AAPT2="${AAPT2:-$BUILD_TOOLS/aapt2}"
+ZIPALIGN="${ZIPALIGN:-$BUILD_TOOLS/zipalign}"
+APKSIGNER="${APKSIGNER:-$BUILD_TOOLS/apksigner}"
 OUT=build
 APK_NAME="${APK_NAME:-PowerTap-v1.0.0.apk}"
 
@@ -44,7 +46,7 @@ cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 cp "$OUT/classes.dex" "$OUT/stage/classes.dex"
 cp app/src/main/jniLibs/arm64-v8a/libpowertapd.so "$OUT/stage/lib/arm64-v8a/libpowertapd.so"
 (cd "$OUT/stage" && zip -q -r "../app-unsigned.apk" .)
-zipalign -f 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
+"$ZIPALIGN" -f 4 "$OUT/app-unsigned.apk" "$OUT/app-aligned.apk"
 
 echo "[6/6] sign"
 if [ -n "${KEYSTORE:-}" ]; then
@@ -63,9 +65,9 @@ else
             -dname "CN=PowerTap Debug" >/dev/null 2>&1
     fi
 fi
-apksigner sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
+"$APKSIGNER" sign --ks "$KS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$KEY_PASS" \
     --ks-key-alias "$KEY_ALIAS" --v1-signing-enabled true --v2-signing-enabled true \
     --out "$APK_NAME" "$OUT/app-aligned.apk"
-apksigner verify --print-certs "$APK_NAME" | head -n 4
+"$APKSIGNER" verify --print-certs "$APK_NAME" | head -n 4
 ls -la "$APK_NAME"
 echo "Built $APK_NAME"
