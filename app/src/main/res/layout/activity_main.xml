@@ -67,6 +67,17 @@
                 android:textSize="13sp" />
 
             <TextView
+                android:id="@+id/status_keepalive"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp"
+                android:text="@string/status_keepalive_on"
+                android:textColor="@color/accent"
+                android:textSize="12sp" />
+
+            <TextView
                 android:id="@+id/status_service"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -298,9 +309,13 @@
             <Button
                 android:id="@+id/btn_accessibility"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:text="@string/btn_accessibility" />
+                android:background="@drawable/bg_button"
+                android:stateListAnimator="@null"
+                android:text="@string/btn_accessibility"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp" />
 
             <Space
                 android:layout_width="10dp"
@@ -309,9 +324,13 @@
             <Button
                 android:id="@+id/btn_shizuku"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="46dp"
                 android:layout_weight="1"
-                android:text="@string/btn_shizuku" />
+                android:background="@drawable/bg_button"
+                android:stateListAnimator="@null"
+                android:text="@string/btn_shizuku"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp" />
         </LinearLayout>
 
         <!-- 工作原理 -->

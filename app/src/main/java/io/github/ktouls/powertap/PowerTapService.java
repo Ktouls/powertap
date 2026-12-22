@@ -46,6 +46,8 @@ public class PowerTapService extends Service {
 
     private static volatile boolean sHelperRunning;
     private static volatile boolean sUinputReady;
+    private static volatile boolean sServiceAlive;
+    private static volatile boolean sShizukuSetupDone;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService actionExec = Executors.newSingleThreadExecutor();
@@ -75,6 +77,10 @@ public class PowerTapService extends Service {
         return sHelperRunning;
     }
 
+    public static boolean isServiceAlive() {
+        return sServiceAlive;
+    }
+
     public static void start(Context ctx) {
         try {
             Intent i = new Intent(ctx, PowerTapService.class).setAction(ACTION_START);
@@ -99,9 +105,12 @@ public class PowerTapService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        sServiceAlive = true;
+        sShizukuSetupDone = false;
         createChannel();
         goForeground();
         backTap = new BackTapDetector(this, this::onBackTap);
+        KeepAliveScheduler.schedule(this);
         main.postDelayed(sensorTick, 1500L);
     }
 
@@ -111,6 +120,7 @@ public class PowerTapService extends Service {
         if (ACTION_STOP.equals(action)) {
             Prefs.setEnabled(this, false);
             wantRunning = false;
+            KeepAliveScheduler.cancel(this);
             stopHelper();
             if (backTap != null) backTap.stop();
             stopForeground(true);
@@ -119,14 +129,19 @@ public class PowerTapService extends Service {
         }
         goForeground();
         wantRunning = Prefs.getEnabled(this);
-        if (wantRunning) startHelperIfNeeded();
-        else stopHelper();
+        if (wantRunning) {
+            KeepAliveScheduler.schedule(this);
+            startHelperIfNeeded();
+        } else {
+            stopHelper();
+        }
         refreshBackTap();
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
+        sServiceAlive = false;
         wantRunning = false;
         stopHelper();
         main.removeCallbacksAndMessages(null);
@@ -522,9 +537,27 @@ public class PowerTapService extends Service {
         public void run() {
             refreshBackTap();
             maybeAutoEnableAccessibility();
+            maybeShizukuSetup();
             main.postDelayed(this, 1500L);
         }
     };
+
+    /** One-time Shizuku setup: battery whitelist / appops / permissions (keep-alive support). */
+    private void maybeShizukuSetup() {
+        if (sShizukuSetupDone) return;
+        if (!ShizukuShell.isUsable()) return;
+        sShizukuSetupDone = true;
+        actionExec.execute(() -> {
+            String pkg = getPackageName();
+            ShizukuShell.exec("pm grant " + pkg + " android.permission.CAMERA", 4000L);
+            ShizukuShell.exec("pm grant " + pkg + " android.permission.POST_NOTIFICATIONS", 4000L);
+            ShizukuShell.exec("dumpsys deviceidle whitelist +" + pkg, 4000L);
+            ShizukuShell.exec("appops set " + pkg + " RUN_IN_BACKGROUND allow", 4000L);
+            ShizukuShell.exec("appops set " + pkg + " RUN_ANY_IN_BACKGROUND allow", 4000L);
+            ShizukuShell.exec("appops set " + pkg + " SCHEDULE_EXACT_ALARM allow", 4000L);
+            Log.i(TAG, "shizuku setup done");
+        });
+    }
 
     /** When Shizuku is authorized and our accessibility service is off, enable it via Shizuku. */
     private void maybeAutoEnableAccessibility() {

@@ -16,7 +16,10 @@ public class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             try {
-                if (Prefs.getEnabled(context)) PowerTapService.start(context);
+                if (Prefs.getEnabled(context)) {
+                    KeepAliveScheduler.schedule(context);
+                    PowerTapService.start(context);
+                }
             } catch (Throwable t) {
                 Log.w(TAG, "boot start failed", t);
             }

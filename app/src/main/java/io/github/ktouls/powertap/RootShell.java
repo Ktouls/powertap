@@ -143,5 +143,7 @@ public final class RootShell {
         exec("pm grant " + pkg + " android.permission.POST_NOTIFICATIONS", 6000L);
         exec("dumpsys deviceidle whitelist +" + pkg, 6000L);
         exec("appops set " + pkg + " RUN_IN_BACKGROUND allow", 6000L);
+        exec("appops set " + pkg + " RUN_ANY_IN_BACKGROUND allow", 6000L);
+        exec("appops set " + pkg + " SCHEDULE_EXACT_ALARM allow", 6000L);
     }
 }

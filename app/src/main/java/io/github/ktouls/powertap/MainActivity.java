@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
 import android.provider.Settings;
 import android.os.Handler;
 import android.os.Looper;
@@ -35,6 +36,7 @@ public class MainActivity extends Activity {
     private TextView statusRoot;
     private TextView statusA11y;
     private TextView statusShizuku;
+    private TextView statusKeepAlive;
     private TextView statusService;
     private TextView tvWindowLabel;
     private SeekBar seekWindow;
@@ -100,6 +102,7 @@ public class MainActivity extends Activity {
         statusRoot = findViewById(R.id.status_root);
         statusA11y = findViewById(R.id.status_a11y);
         statusShizuku = findViewById(R.id.status_shizuku);
+        statusKeepAlive = findViewById(R.id.status_keepalive);
         statusService = findViewById(R.id.status_service);
         swEnable = findViewById(R.id.sw_enable);
         tvWindowLabel = findViewById(R.id.tv_window_label);
@@ -162,6 +165,19 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
             } catch (Throwable t) {
                 toast("无法打开无障碍设置：" + t.getClass().getSimpleName());
+            }
+        });
+
+        statusKeepAlive.setOnClickListener(v -> {
+            try {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Throwable t) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_SETTINGS));
+                } catch (Throwable ignored) {
+                }
             }
         });
 
@@ -334,6 +350,7 @@ public class MainActivity extends Activity {
         btnShizuku.setEnabled(!szOk);
 
         boolean enabled = Prefs.getEnabled(this);
+        statusKeepAlive.setText(enabled ? R.string.status_keepalive_on : R.string.status_keepalive_off);
         boolean running = PowerTapService.isHelperRunning();
         if (!enabled) statusService.setText(R.string.status_service_off);
         else if (running) statusService.setText(R.string.status_service_running);
