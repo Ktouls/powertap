@@ -121,6 +121,7 @@ public class PowerTapService extends Service {
             Prefs.setEnabled(this, false);
             wantRunning = false;
             KeepAliveScheduler.cancel(this);
+            RootWatchdog.stop(this);
             stopHelper();
             if (backTap != null) backTap.stop();
             stopForeground(true);
@@ -153,6 +154,15 @@ public class PowerTapService extends Service {
     @Override
     public IBinder onBind(Intent intent) {
         return null;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (Prefs.getEnabled(this)) {
+            KeepAliveScheduler.schedule(this);
+            Log.i(TAG, "task removed, keepalive rescheduled");
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -240,6 +250,7 @@ public class PowerTapService extends Service {
             return;
         }
         RootShell.setupPermissions(this);
+        RootWatchdog.start(this);
 
         String path = getApplicationInfo().nativeLibraryDir + "/libpowertapd.so";
         if (!new File(path).exists()) {

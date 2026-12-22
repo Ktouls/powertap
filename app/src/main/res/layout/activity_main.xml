@@ -308,14 +308,11 @@
 
             <Button
                 android:id="@+id/btn_accessibility"
+                style="@style/RoundedButton"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/bg_button"
-                android:stateListAnimator="@null"
-                android:text="@string/btn_accessibility"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:text="@string/btn_accessibility" />
 
             <Space
                 android:layout_width="10dp"
@@ -323,14 +320,11 @@
 
             <Button
                 android:id="@+id/btn_shizuku"
+                style="@style/RoundedButton"
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/bg_button"
-                android:stateListAnimator="@null"
-                android:text="@string/btn_shizuku"
-                android:textColor="#FFFFFFFF"
-                android:textSize="14sp" />
+                android:text="@string/btn_shizuku" />
         </LinearLayout>
 
         <!-- 工作原理 -->
