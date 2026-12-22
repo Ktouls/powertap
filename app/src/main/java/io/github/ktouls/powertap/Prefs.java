@@ -21,7 +21,7 @@ public final class Prefs {
     public static final String ACTION_CUSTOM = "custom";
     public static final String ACTION_NONE = "none";
 
-    public static final String DEFAULT_CUSTOM_URI = "likejz://ai-scan";
+    public static final String DEFAULT_CUSTOM_URI = "";
     public static final int DEFAULT_WINDOW_MS = 350;
     public static final int MIN_WINDOW_MS = 120;
     public static final int MAX_WINDOW_MS = 800;
@@ -41,7 +41,7 @@ public final class Prefs {
     }
 
     public static String getAction(Context ctx) {
-        return sp(ctx).getString(K_ACTION, ACTION_CUSTOM);
+        return sp(ctx).getString(K_ACTION, ACTION_NONE);
     }
 
     public static void setAction(Context ctx, String v) {

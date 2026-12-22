@@ -195,17 +195,6 @@
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_secondary"
                 android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tv_fill_like"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:paddingTop="6dp"
-                android:paddingBottom="10dp"
-                android:text="@string/custom_fill_like"
-                android:textColor="@color/accent"
-                android:textSize="13sp" />
         </LinearLayout>
 
         <!-- 间隔卡片 -->

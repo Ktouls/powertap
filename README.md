@@ -1,6 +1,6 @@
 # PowerTap · 双击电源键
 
-通用 Android **双击电源键** 工具：通过 Root 直接接管电源键，内置与 MIUI / HyperOS 系统自带「双击电源键」一致的选项，并支持**自定义动作**（任意深链 URI 或应用），默认示例为 Like记账 AI 扫码 `likejz://ai-scan`。
+通用 Android **双击电源键** 工具：通过 Root 直接接管电源键，内置与 MIUI / HyperOS 系统自带「双击电源键」一致的选项，并支持**自定义动作**（任意深链 URI 或应用）。不绑定任何特定应用，自定义内容完全由你填写。
 
 > 无需无障碍服务，不修改系统「双击电源键」设置；停止接管或卸载后，电源键立即恢复系统原生行为。
 
@@ -10,7 +10,7 @@
 
 ## 功能
 
-**双击电源键动作**（复刻系统自带 + 自定义）：
+**双击电源键动作**（复刻系统自带 + 自定义；首次启动默认动作为「无」，不内置任何第三方应用专属内容）：
 
 | 选项 | 实际行为 |
 | --- | --- |
@@ -20,18 +20,20 @@
 | 支付宝付款码 | `alipays://platformapi/startapp?appId=20000056&source=shortcut` |
 | 支付宝乘车码 | `alipays://platformapi/startapp?appId=20002047&chInfo=xiaomi_wallet_kjzm&scene=busMetro` |
 | 微信付款码 | `com.tencent.mm/.plugin.offline.ui.WalletOfflineCoinPurseUI`（`key_entry_scene=2`） |
-| **自定义** | 任意深链 URI（默认 **`likejz://ai-scan`** = Like记账 AI 扫码），或填应用包名启动该应用 |
+| **自定义** | 任意深链 URI（如 `myapp://action`）或应用包名（启动该应用）；默认留空，由你自行填写 |
 | 无 | 双击不做任何事 |
 
 **电源键行为**（接管期间）：
 
 - **单击**：模拟系统电源键（亮屏 / 息屏）
-- **双击**：执行上方所选动作（间隔阈值可在 120–800 ms 调整，默认 350 ms）
+- **双击**：执行上方所选动作（判定间隔可在 120–800 ms 调整，默认 350 ms；从第一次按下计时，超时未按第二下立即执行单击）
 - **长按（约 0.55 秒）**：弹出电源菜单（关机 / 重启 / 取消）
+- **音量键 + 电源键**：保留系统截屏（守护程序同时旁听音量键，识别到组合键后通过 `KEYCODE_SYSRQ` 触发系统截屏；音量键本身不被抢占）
 
 其他特性：
 
 - 通用实现：通过 Linux `/dev/input` + `EVIOCGRAB` 独占读取电源键，**不依赖 MIUI / HyperOS 的系统设置**，也不依赖 AccessibilityService 按键过滤（部分系统不会把电源键送到无障碍 Filter）。
+- 快速回放：守护程序额外创建 `/dev/uinput` 虚拟键盘（`powertap-virtual`），单击锁屏 / 亮屏与截屏直接注入 `KEY_POWER` / `KEY_SYSRQ`，不再每次启动 `input` 命令（约 300 ms 的 ART 启动开销），锁屏几乎与判定间隔同步。
 - Root 助手负责提权：自动授予 CAMERA / 通知权限、把应用加入电池优化白名单；动作通过 root `am start` / `input keyevent` 执行，绕过后台启动限制。
 - 前台常驻通知（低优先级，可一键「停用」）；开机自动恢复。
 - 目标或依赖应用未安装时会弹出提示。
@@ -40,7 +42,7 @@
 
 1. `native/powertapd.c` 编译为静态可执行文件，放在 APK 的 `jniLibs/arm64-v8a/libpowertapd.so`。
 2. 前台服务 `PowerTapService` 通过 `su -c <libpowertapd.so>` 启动守护程序。
-3. `powertapd` 扫描 `/dev/input/event*`，只选择 **仅包含** `KEY_POWER / KEY_WAKEUP / KEY_SLEEP / KEY_POWER2` 且无 `EV_ABS`（触摸）、`EV_SW` 等能力的**电源键专用**输入设备并在其上 `EVIOCGRAB`，然后把 `PWR DOWN / PWR UP` 输出到 stdout。音量键、触摸屏等共用设备设备永远不会被抓取。
+3. `powertapd` 扫描 `/dev/input/event*`，只选择 **仅包含** `KEY_POWER / KEY_WAKEUP / KEY_SLEEP / KEY_POWER2` 且无 `EV_ABS`（触摸）、`EV_SW` 等能力的**电源键专用**输入设备并在其上 `EVIOCGRAB`，然后把 `PWR DOWN / PWR UP` 输出到 stdout。音量键所在的输入设备只做只读旁听（不抓取），用于识别「音量键 + 电源键」截屏组合，输出 `CHORD`。音量键、触摸屏等共用设备永远不会被抓取。
 4. 服务端状态机区分单击 / 双击 / 长按：
    - 单击 → root `input keyevent 26`（系统原生电源键行为）
    - 双击 → 执行所选动作（root `am start` 等，并先唤醒屏幕、尝试 `wm dismiss-keyguard`）
@@ -57,11 +59,11 @@
 3. 状态栏显示「Root：已授权 / 接管服务：运行中（已接管电源键）」后，双击电源键即可。
 4. 在动作列表中切换选项，或选择「自定义」填入深链 / 包名；「测试当前动作」可不按电源键直接验证。
 
-### Like记账示例
+### 自定义动作示例
 
-1. 在 Like记账中开启无障碍服务并配置 AI 模型（`likejz://ai-scan` 的内部要求）。
-2. 本应用默认动作即「自定义 → `likejz://ai-scan`」。
-3. 任意界面双击电源键 → Like记账 `AiQuickScanActivity` 被触发 → 自动截屏并弹出 AI 识别。
+1. 在动作列表选择「自定义」。
+2. 在输入框填写目标应用提供的深链 URI（例如某应用文档里的 `myapp://action`），或直接填应用包名以启动该应用。
+3. 点「测试当前动作」确认能拉起后，以后任意界面双击电源键即可触发。
 
 ## 权限说明
 
@@ -105,17 +107,17 @@ aarch64-linux-gnu-gcc -static -O2 -o app/src/main/jniLibs/arm64-v8a/libpowertapd
 
 - **仅 arm64（arm64-v8a）**：APK 内只有 64 位守护程序（当前 Android 手机基本都是 arm64）。
 - **仅抓取「电源键专用」输入设备**：如果某机型的电源键与音量键等在同一个 `/dev/input` 设备里，本应用不会抓取（避免抢走音量键），此时双击检测不可用——欢迎反馈机型。
-- **安全锁屏**：设置 PIN / 图案 / 密码时，多数第三方界面（Like记账、支付宝、微信）在锁屏上无法直接显示（Android 限制），触发后会等待用户解锁；相机使用各厂商通用的锁屏相机 extras，小米钱包使用 `StartActivityWhenLocked`，通常可直接在锁屏显示。
+- **安全锁屏**：设置 PIN / 图案 / 密码时，多数第三方应用界面在锁屏上无法直接显示（Android 限制），触发后会等待用户解锁；相机使用各厂商通用的锁屏相机 extras，小米钱包使用 `StartActivityWhenLocked`，通常可直接在锁屏显示。
   - 若锁屏为「滑动」等非安全锁屏，应用会通过 `wm dismiss-keyguard` 自动解锁再展示目标。
 - **微信付款码**：采用与 MIUI `ShortCutActionsUtils` 相同的组件 intent，微信版本更新可能导致组件变化失效。
 - **公交 / Mi Pay / 门卡**：仅安装小米钱包（`com.miui.tsmclient`）的设备可用。
 - 若 Root 管理器在后台不弹授权框，可先打开一次 Root 管理器再回到本应用点「申请 Root 权限」。
 - 长按电源菜单为本应用自带的简化菜单（关机 / 重启）；不包含紧急 SOS / 高级重启等厂商自定义功能。
+- 「音量键 + 电源键」截屏：电源键被本应用接管，所以由本应用识别组合键后触发系统截屏（`KEYCODE_SYSRQ`）。只有音量键刚刚按下（≤250 ms）再按电源键才会识别为截屏；长时间按住音量键再按电源键仍按普通电源键处理（正常息屏）。音量键仍由系统原生处理，按下瞬间可能出现音量面板/音量微调。
 
 ## 参考与致谢
 
 - 内置选项的动作值 / 深链 / 组件名参考了 MIUI `ShortCutActionsUtils`（`miui-services.jar`）中「双击电源键」的实现。
-- `likejz://ai-scan` 为 Like记账 提供的 AI 扫码深链。
 - 图标由本仓库自行绘制。
 
 ## License

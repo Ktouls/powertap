@@ -29,7 +29,6 @@ public class MainActivity extends Activity {
     private Switch swEnable;
     private RadioGroup rgAction;
     private EditText etCustom;
-    private TextView tvFillLike;
     private TextView tvWindowLabel;
     private TextView statusRoot;
     private TextView statusService;
@@ -88,7 +87,6 @@ public class MainActivity extends Activity {
         swEnable = findViewById(R.id.sw_enable);
         rgAction = findViewById(R.id.rg_action);
         etCustom = findViewById(R.id.et_custom);
-        tvFillLike = findViewById(R.id.tv_fill_like);
         tvWindowLabel = findViewById(R.id.tv_window_label);
         seekWindow = findViewById(R.id.seek_window);
         btnTest = findViewById(R.id.btn_test);
@@ -135,15 +133,6 @@ public class MainActivity extends Activity {
             }
         });
 
-        tvFillLike.setOnClickListener(v -> {
-            binding = true;
-            etCustom.setText(Prefs.DEFAULT_CUSTOM_URI);
-            rgAction.check(R.id.rb_custom);
-            binding = false;
-            Prefs.setAction(this, Prefs.ACTION_CUSTOM);
-            Prefs.setCustomUri(this, Prefs.DEFAULT_CUSTOM_URI);
-            updateCustomVisibility(Prefs.ACTION_CUSTOM);
-        });
 
         seekWindow.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -205,9 +194,7 @@ public class MainActivity extends Activity {
 
     private void updateCustomVisibility(String action) {
         boolean custom = Prefs.ACTION_CUSTOM.equals(action);
-        int vis = custom ? View.VISIBLE : View.GONE;
-        etCustom.setVisibility(vis);
-        tvFillLike.setVisibility(vis);
+        etCustom.setVisibility(custom ? View.VISIBLE : View.GONE);
     }
 
     private void refreshStatus() {

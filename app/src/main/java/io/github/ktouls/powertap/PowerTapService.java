@@ -18,6 +18,8 @@ import android.util.Log;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Foreground service that owns the power key through the root helper "powertapd".
@@ -39,8 +41,10 @@ public class PowerTapService extends Service {
     private static final long LONG_PRESS_MS = 550L;
 
     private static volatile boolean sHelperRunning;
+    private static volatile boolean sUinputReady;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService actionExec = Executors.newSingleThreadExecutor();
     private Thread helperThread;
     private volatile boolean wantRunning;
     private volatile Process helperProcess;
@@ -50,9 +54,7 @@ public class PowerTapService extends Service {
     private boolean longFired;
     private boolean doubleFired;
     private boolean waitingSecond;
-    private boolean ignoreThisPress;
-    private long upAt;
-    private long suppressUntil;
+    private long firstDownAt;
     private Runnable longTask;
     private Runnable singleTask;
 
@@ -112,6 +114,7 @@ public class PowerTapService extends Service {
         wantRunning = false;
         stopHelper();
         main.removeCallbacksAndMessages(null);
+        actionExec.shutdownNow();
         super.onDestroy();
     }
 
@@ -196,6 +199,7 @@ public class PowerTapService extends Service {
             }
         }
         sHelperRunning = false;
+        sUinputReady = false;
     }
 
     private void helperLoop() {
@@ -214,22 +218,33 @@ public class PowerTapService extends Service {
         while (wantRunning) {
             Process p = null;
             try {
-                ProcessBuilder pb = new ProcessBuilder(RootShell.suPath(), "-c", path);
+                ProcessBuilder pb = new ProcessBuilder(RootShell.suPath(), "-c",
+                        path + " " + android.os.Process.myPid() + " " + android.os.Process.myUid());
                 pb.redirectErrorStream(true);
                 p = pb.start();
                 helperProcess = p;
                 BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
                 String line;
                 while ((line = r.readLine()) != null) {
-                    if (line.startsWith("READY")) {
+                    if (line.equals("UINPUT OK")) {
+                        sUinputReady = true;
+                        Log.i(TAG, "helper uinput ready");
+                    } else if (line.startsWith("UINPUT ERR")) {
+                        sUinputReady = false;
+                        Log.w(TAG, "helper " + line);
+                    } else if (line.startsWith("READY")) {
                         sHelperRunning = true;
                         Log.i(TAG, "helper " + line);
                     } else if (line.startsWith("GRABBED") || line.startsWith("ERR")) {
                         Log.i(TAG, "helper " + line);
+                    } else if (line.equals("THAW")) {
+                        // The app was frozen by an OEM freezer; the root helper just unfroze it.
                     } else if (line.equals("PWR DOWN")) {
                         main.post(this::onPowerDown);
                     } else if (line.equals("PWR UP")) {
                         main.post(this::onPowerUp);
+                    } else if (line.equals("CHORD")) {
+                        main.post(this::onChordPressed);
                     } else if (!line.trim().isEmpty()) {
                         Log.i(TAG, "helper-out: " + line);
                     }
@@ -240,6 +255,7 @@ public class PowerTapService extends Service {
                 Log.e(TAG, "helper error", t);
             }
             sHelperRunning = false;
+            sUinputReady = false;
             helperProcess = null;
             if (!wantRunning) break;
             if (!Boolean.TRUE.equals(RootShell.grantedCached())) break;
@@ -257,16 +273,27 @@ public class PowerTapService extends Service {
     // Power key logic
     // ---------------------------------------------------------------------------------------------
 
+    /** Sends a one-line command ("PWR" / "SYSRQ") to the helper's fast uinput injector. */
+    private synchronized boolean helperCommand(String cmd) {
+        Process p = helperProcess;
+        if (p == null || !sUinputReady) return false;
+        try {
+            java.io.OutputStream os = p.getOutputStream();
+            os.write((cmd + "\n").getBytes());
+            os.flush();
+            return true;
+        } catch (Throwable t) {
+            Log.w(TAG, "helperCommand failed: " + cmd, t);
+            return false;
+        }
+    }
+
     private void onPowerDown() {
         if (!wantRunning || !sHelperRunning) return;
         long now = SystemClock.uptimeMillis();
-        if (now < suppressUntil) {
-            ignoreThisPress = true;
-            return;
-        }
         int win = Prefs.getWindowMs(this);
-        if (waitingSecond && now - upAt <= win) {
-            // Second press inside the window -> double press.
+        if (waitingSecond && now - firstDownAt <= win) {
+            // Second press inside the window (measured from the first key-down) -> double press.
             waitingSecond = false;
             removeTask(singleTask);
             singleTask = null;
@@ -275,7 +302,6 @@ public class PowerTapService extends Service {
             doubleFired = true;
             keyDown = true;
             longFired = false;
-            suppressUntil = now + win;
             Log.i(TAG, "power double press");
             ActionExecutor.executeAsync(this, Prefs.getAction(this), Prefs.getCustomUri(this));
             return;
@@ -287,6 +313,7 @@ public class PowerTapService extends Service {
         keyDown = true;
         longFired = false;
         doubleFired = false;
+        firstDownAt = now;
         final Runnable lt = new Runnable() {
             @Override
             public void run() {
@@ -301,10 +328,6 @@ public class PowerTapService extends Service {
     }
 
     private void onPowerUp() {
-        if (ignoreThisPress) {
-            ignoreThisPress = false;
-            return;
-        }
         long now = SystemClock.uptimeMillis();
         keyDown = false;
         removeTask(longTask);
@@ -317,9 +340,15 @@ public class PowerTapService extends Service {
             doubleFired = false;
             return;
         }
-        waitingSecond = true;
-        upAt = now;
         final int win = Prefs.getWindowMs(this);
+        long remaining = firstDownAt + win - now;
+        if (remaining <= 0L) {
+            // Already past the double-press window (e.g. a slightly longer press): act immediately.
+            waitingSecond = false;
+            onSinglePress();
+            return;
+        }
+        waitingSecond = true;
         final Runnable st = new Runnable() {
             @Override
             public void run() {
@@ -331,7 +360,7 @@ public class PowerTapService extends Service {
             }
         };
         singleTask = st;
-        main.postDelayed(st, win);
+        main.postDelayed(st, remaining);
     }
 
     private void removeTask(Runnable r) {
@@ -340,12 +369,33 @@ public class PowerTapService extends Service {
 
     private void onSinglePress() {
         Log.i(TAG, "power single press");
-        RootShell.exec("input keyevent 26", 5000L); // KEYCODE_POWER -> normal system behaviour
+        // Fast path: let the root helper inject KEY_POWER through /dev/uinput (no app_process startup).
+        if (helperCommand("PWR")) return;
+        actionExec.execute(() -> RootShell.exec("input keyevent 26", 5000L));
     }
 
     private void onLongPress() {
         Log.i(TAG, "power long press");
-        RootShell.exec("input keyevent 224", 5000L); // make sure the screen is on
-        RootShell.exec("am start -n " + getPackageName() + "/io.github.ktouls.powertap.PowerMenuActivity", 5000L);
+        final String cmd = "am start -n " + getPackageName()
+                + "/io.github.ktouls.powertap.PowerMenuActivity";
+        actionExec.execute(() -> {
+            RootShell.exec("input keyevent 224", 5000L); // make sure the screen is on
+            RootShell.exec(cmd, 5000L);
+        });
+    }
+
+    /** Volume key + Power together: let the system take a screenshot (KEYCODE_SYSRQ). */
+    private void onChordPressed() {
+        Log.i(TAG, "power chord (volume + power) -> screenshot");
+        waitingSecond = false;
+        removeTask(singleTask);
+        singleTask = null;
+        removeTask(longTask);
+        longTask = null;
+        keyDown = false;
+        longFired = false;
+        doubleFired = false;
+        if (helperCommand("SYSRQ")) return;
+        actionExec.execute(() -> RootShell.exec("input keyevent 120", 5000L));
     }
 }
