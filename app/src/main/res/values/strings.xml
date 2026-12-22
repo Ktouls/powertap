@@ -33,7 +33,9 @@
     <string name="status_keepalive_off">保活已关闭</string>
     <string name="keepalive_link">应用设置 ›</string>
 
-    <string name="caption_action">选择每种手势要执行的功能</string>
+    <string name="caption_action">手势动作</string>
+    <string name="section_action_desc">点按任意一行，为该手势选择动作</string>
+    <string name="section_perms">无障碍与 Shizuku</string>
     <string name="trigger_double">连按两次电源按钮</string>
     <string name="trigger_triple">连按三次电源按钮</string>
     <string name="trigger_back2">背部轻敲两下</string>
