@@ -140,11 +140,10 @@ public final class RootShell {
         return "'" + s.replace("'", "'\\''") + "'";
     }
 
-    /** Grants the runtime permissions the app needs (CAMERA for the torch) and relaxes battery limits. */
+    /** Grants notification permission and relaxes battery limits (Root helper). */
     public static void setupPermissions(Context ctx) {
         if (!isRoot()) return;
         String pkg = ctx.getPackageName();
-        exec("pm grant " + pkg + " android.permission.CAMERA", 6000L);
         exec("pm grant " + pkg + " android.permission.POST_NOTIFICATIONS", 6000L);
         exec("dumpsys deviceidle whitelist +" + pkg, 6000L);
         exec("appops set " + pkg + " RUN_IN_BACKGROUND allow", 6000L);

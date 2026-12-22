@@ -12,9 +12,6 @@ public final class Prefs {
     private static final String K_WINDOW_MS = "double_window_ms";
     private static final String K_ENABLED = "enabled";
 
-    public static final String ACTION_MI_PAY = "mi_pay";
-    public static final String ACTION_CAMERA = "camera";
-    public static final String ACTION_TORCH = "torch";
     public static final String ACTION_ALIPAY_PAY = "alipay_pay";
     public static final String ACTION_ALIPAY_BUS = "alipay_bus";
     public static final String ACTION_WECHAT_PAY = "wechat_pay";
@@ -41,7 +38,14 @@ public final class Prefs {
     }
 
     public static String getAction(Context ctx) {
-        return sp(ctx).getString(K_ACTION, ACTION_NONE);
+        String v = sp(ctx).getString(K_ACTION, ACTION_NONE);
+        // Older versions had extra MIUI-style actions; treat them as "none".
+        if (ACTION_ALIPAY_PAY.equals(v) || ACTION_ALIPAY_BUS.equals(v)
+                || ACTION_WECHAT_PAY.equals(v) || ACTION_CUSTOM.equals(v)
+                || ACTION_NONE.equals(v)) {
+            return v;
+        }
+        return ACTION_NONE;
     }
 
     public static void setAction(Context ctx, String v) {

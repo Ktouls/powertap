@@ -23,7 +23,6 @@ public final class ActionExecutor {
 
     public static final String PKG_ALIPAY = "com.eg.android.AlipayGphone";
     public static final String PKG_WECHAT = "com.tencent.mm";
-    public static final String PKG_MIPAY = "com.miui.tsmclient";
 
     // Deep links / components taken from MIUI's own ShortCutActionsUtils implementation.
     private static final String URI_ALIPAY_PAY =
@@ -50,13 +49,7 @@ public final class ActionExecutor {
         if (action == null) action = Prefs.getAction(app);
         if (Prefs.ACTION_NONE.equals(action)) return;
 
-        if (Prefs.ACTION_TORCH.equals(action)) {
-            Torch.toggle(app);
-            return;
-        }
-
         // Make sure the screen is on, and try to get past an insecure keyguard.
-        boolean camera = Prefs.ACTION_CAMERA.equals(action);
         PowerManager pm = (PowerManager) app.getSystemService(Context.POWER_SERVICE);
         KeyguardManager km = (KeyguardManager) app.getSystemService(Context.KEYGUARD_SERVICE);
         boolean interactive = pm != null && pm.isInteractive();
@@ -64,7 +57,7 @@ public final class ActionExecutor {
             RootShell.exec("input keyevent 224", 5000L); // KEYCODE_WAKEUP
             sleep(350);
         }
-        if (!camera && km != null && km.isKeyguardLocked()) {
+        if (km != null && km.isKeyguardLocked()) {
             RootShell.exec("wm dismiss-keyguard", 5000L);
             sleep(200);
         }
@@ -77,18 +70,6 @@ public final class ActionExecutor {
 
     private static String buildCommand(Context app, String action, String customUri) {
         switch (action) {
-            case Prefs.ACTION_CAMERA:
-                return "am start -a android.media.action.STILL_IMAGE_CAMERA"
-                        + " --ez ShowCameraWhenLocked true"
-                        + " --ez StartActivityWhenLocked true"
-                        + " --es com.android.systemui.camera_launch_source power_double_tap";
-            case Prefs.ACTION_MI_PAY:
-                if (!installed(app, PKG_MIPAY)) {
-                    toast(app, "未安装小米钱包（公交 / Mi Pay / 门卡）");
-                    return null;
-                }
-                return "am start -a com.miui.intent.action.DOUBLE_CLICK -p " + PKG_MIPAY
-                        + " --ez StartActivityWhenLocked true --es event_source double_click_power";
             case Prefs.ACTION_ALIPAY_PAY:
                 if (!installed(app, PKG_ALIPAY)) {
                     toast(app, "未安装支付宝");

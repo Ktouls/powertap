@@ -11,10 +11,7 @@
     <string name="status_service_need_root">接管服务：未运行（需要 Root 权限）</string>
     <string name="switch_enable">启用双击电源键接管</string>
     <string name="section_action">双击电源键动作</string>
-    <string name="section_action_desc">复刻系统自带选项，并新增自定义深链 / 应用</string>
-    <string name="action_mi_pay">公交 / Mi Pay / 门卡</string>
-    <string name="action_camera">相机</string>
-    <string name="action_torch">手电筒</string>
+    <string name="section_action_desc">常用快捷动作，并支持自定义深链 / 应用</string>
     <string name="action_alipay_pay">支付宝付款码</string>
     <string name="action_alipay_bus">支付宝乘车码</string>
     <string name="action_wechat_pay">微信付款码</string>

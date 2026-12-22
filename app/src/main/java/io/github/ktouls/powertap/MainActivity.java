@@ -18,12 +18,12 @@ import android.widget.Toast;
 /** Main settings screen of PowerTap. */
 public class MainActivity extends Activity {
     private static final int[] RADIO_IDS = {
-            R.id.rb_mi_pay, R.id.rb_camera, R.id.rb_torch, R.id.rb_alipay_pay,
-            R.id.rb_alipay_bus, R.id.rb_wechat_pay, R.id.rb_custom, R.id.rb_none
+            R.id.rb_alipay_pay, R.id.rb_alipay_bus, R.id.rb_wechat_pay,
+            R.id.rb_custom, R.id.rb_none
     };
     private static final String[] ACTION_KEYS = {
-            Prefs.ACTION_MI_PAY, Prefs.ACTION_CAMERA, Prefs.ACTION_TORCH, Prefs.ACTION_ALIPAY_PAY,
-            Prefs.ACTION_ALIPAY_BUS, Prefs.ACTION_WECHAT_PAY, Prefs.ACTION_CUSTOM, Prefs.ACTION_NONE
+            Prefs.ACTION_ALIPAY_PAY, Prefs.ACTION_ALIPAY_BUS, Prefs.ACTION_WECHAT_PAY,
+            Prefs.ACTION_CUSTOM, Prefs.ACTION_NONE
     };
 
     private Switch swEnable;
@@ -51,7 +51,6 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
-        Torch.init(this);
         findViews();
         initListeners();
         loadPrefs();
@@ -154,7 +153,7 @@ public class MainActivity extends Activity {
         btnTest.setOnClickListener(v -> {
             String action = Prefs.getAction(this);
             String custom = etCustom.getText().toString().trim();
-            if (!Prefs.ACTION_TORCH.equals(action) && Boolean.FALSE.equals(RootShell.grantedCached())) {
+            if (Boolean.FALSE.equals(RootShell.grantedCached())) {
                 toast("需要 Root 权限才能执行动作");
                 return;
             }

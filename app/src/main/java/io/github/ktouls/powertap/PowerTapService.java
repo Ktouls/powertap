@@ -87,7 +87,6 @@ public class PowerTapService extends Service {
     public void onCreate() {
         super.onCreate();
         createChannel();
-        Torch.init(this);
         goForeground();
     }
 

@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.github.ktouls.powertap"
-    android:versionCode="4"
-    android:versionName="1.1.0">
+    android:versionCode="5"
+    android:versionName="1.2.0">
 
     <uses-sdk
         android:minSdkVersion="23"
         android:targetSdkVersion="36" />
 
-    <!-- CAMERA is granted automatically through root and is only used to toggle the torch. -->
-    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -22,7 +20,6 @@
         </intent>
         <package android:name="com.eg.android.AlipayGphone" />
         <package android:name="com.tencent.mm" />
-        <package android:name="com.miui.tsmclient" />
     </queries>
 
     <application

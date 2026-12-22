@@ -103,36 +103,6 @@
                 android:orientation="vertical">
 
                 <RadioButton
-                    android:id="@+id/rb_mi_pay"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:text="@string/action_mi_pay"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <RadioButton
-                    android:id="@+id/rb_camera"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:text="@string/action_camera"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <RadioButton
-                    android:id="@+id/rb_torch"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="10dp"
-                    android:paddingBottom="10dp"
-                    android:text="@string/action_torch"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
-                <RadioButton
                     android:id="@+id/rb_alipay_pay"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
